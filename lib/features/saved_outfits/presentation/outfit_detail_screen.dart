@@ -147,9 +147,9 @@ class OutfitDetailScreen extends ConsumerWidget {
                   children: [
                     Chip(
                       avatar: Icon(
-                        Icons.local_cafe_rounded,
+                        Icons.auto_awesome_rounded,
                         size: 16,
-                        color: colors.deepBlue,
+                        color: colors.cobaltBlue,
                       ),
                       label: Text(outfit.occasion),
                     ),

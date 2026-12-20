@@ -29,7 +29,6 @@ class ProfileScreen extends ConsumerWidget {
     final bottomsCount =
         items.where((i) => i.category == ClothingCategory.bottom).length;
 
-    // Most worn outfit
     OutfitWithItems? mostWorn;
     for (final o in outfits) {
       if (o.outfit.wornCount > 0 &&
@@ -38,7 +37,6 @@ class ProfileScreen extends ConsumerWidget {
       }
     }
 
-    // Items never used in any saved outfit
     final usedItemIds = <String>{
       for (final o in outfits) o.outfit.topId,
       for (final o in outfits) o.outfit.bottomId,
@@ -46,7 +44,6 @@ class ProfileScreen extends ConsumerWidget {
     final unusedItems =
         items.where((i) => !usedItemIds.contains(i.id)).toList();
 
-    // Favorite / top colors
     final colorCounts = <String, int>{};
     for (final item in items) {
       for (final c in item.colorTags) {
@@ -58,12 +55,15 @@ class ProfileScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Wardrobe Insights'),
+        title: const Text('Insights'),
         actions: [
-          IconButton(
-            tooltip: 'Settings',
-            onPressed: () => context.push(ClosetteRoutes.settings),
-            icon: const Icon(Icons.settings_rounded),
+          Padding(
+            padding: const EdgeInsets.only(right: ClosetteSpacing.sm),
+            child: IconButton(
+              tooltip: 'Settings',
+              onPressed: () => context.push(ClosetteRoutes.settings),
+              icon: const Icon(Icons.settings_rounded),
+            ),
           ),
         ],
       ),
@@ -77,6 +77,7 @@ class ProfileScreen extends ConsumerWidget {
         children: [
           ClosetteCard(
             backgroundColor: colors.powderBlue.withValues(alpha: 0.35),
+            borderRadius: ClosetteRadii.xl,
             child: Row(
               children: [
                 const MascotIllustration(size: 72),
@@ -86,14 +87,14 @@ class ProfileScreen extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Your Style Summary',
+                        'Wardrobe Snapshot',
                         style: context.textTheme.titleLarge,
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '$topsCount tops • $bottomsCount bottoms • ${outfits.length} saved outfits',
+                        '$topsCount tops • $bottomsCount bottoms • ${outfits.length} outfits',
                         style: context.textTheme.bodyMedium?.copyWith(
-                          color: colors.deepBlue,
+                          color: colors.inkBlack.withValues(alpha: 0.75),
                         ),
                       ),
                     ],
@@ -102,7 +103,7 @@ class ProfileScreen extends ConsumerWidget {
               ],
             ),
           ).animate().fadeIn(duration: 240.ms),
-          const SizedBox(height: ClosetteSpacing.lg),
+          const SizedBox(height: ClosetteSpacing.md),
 
           Row(
             children: [
@@ -110,8 +111,7 @@ class ProfileScreen extends ConsumerWidget {
                 child: _StatCard(
                   label: 'Total Pieces',
                   value: '${items.length}',
-                  icon: Icons.checkroom_rounded,
-                  tint: colors.butterTint,
+                  tint: colors.cardCream,
                 ),
               ),
               const SizedBox(width: ClosetteSpacing.md),
@@ -119,7 +119,6 @@ class ProfileScreen extends ConsumerWidget {
                 child: _StatCard(
                   label: 'Never Styled',
                   value: '${unusedItems.length}',
-                  icon: Icons.auto_awesome_outlined,
                   tint: colors.blushTint,
                 ),
               ),
@@ -135,7 +134,7 @@ class ProfileScreen extends ConsumerWidget {
                 const SizedBox(height: ClosetteSpacing.sm),
                 if (mostWorn == null)
                   Text(
-                    'Mark an outfit as worn on Home or Saved Outfits to see your favorite go-to look!',
+                    'Mark an outfit as worn on Home or Outfits to track your favorite look.',
                     style: context.textTheme.bodySmall,
                   )
                 else
@@ -183,7 +182,7 @@ class ProfileScreen extends ConsumerWidget {
                         ),
                         Icon(
                           Icons.chevron_right_rounded,
-                          color: colors.softBrown,
+                          color: colors.softBrownMuted,
                         ),
                       ],
                     ),
@@ -193,35 +192,78 @@ class ProfileScreen extends ConsumerWidget {
           ),
           const SizedBox(height: ClosetteSpacing.md),
 
+          // Reference-1 inspired "My Colors" dot-pill palette card
           ClosetteCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Favorite Colors', style: context.textTheme.titleMedium),
-                const SizedBox(height: ClosetteSpacing.sm),
+                Row(
+                  children: [
+                    Text('My Colors', style: context.textTheme.titleMedium),
+                    const Spacer(),
+                    Text(
+                      '${items.length} pieces',
+                      style: context.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: ClosetteSpacing.md),
                 if (topColors.isEmpty)
                   Text(
-                    'Tag your clothes with colors to see your palette here.',
+                    'Tag your clothes with colors to see your wardrobe palette.',
                     style: context.textTheme.bodySmall,
                   )
                 else
                   Wrap(
                     spacing: ClosetteSpacing.sm,
                     runSpacing: ClosetteSpacing.sm,
-                    children: topColors.take(6).map((entry) {
-                      return Chip(
-                        avatar: Container(
-                          width: 14,
-                          height: 14,
+                    children: [
+                      ...topColors.take(6).map((entry) {
+                        return Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: ClosetteSpacing.md,
+                            vertical: ClosetteSpacing.sm,
+                          ),
                           decoration: BoxDecoration(
-                            color: ClosetteColorTags.swatchFor(entry.key),
-                            shape: BoxShape.circle,
-                            border: Border.all(color: colors.softBrown),
+                            color: colors.creamBackground,
+                            borderRadius:
+                                BorderRadius.circular(ClosetteRadii.pill),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 14,
+                                height: 14,
+                                decoration: BoxDecoration(
+                                  color: ClosetteColorTags.swatchFor(entry.key),
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                '${entry.key} ${entry.value}',
+                                style: context.textTheme.bodySmall?.copyWith(
+                                  color: colors.inkBlack,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                      ActionChip(
+                        backgroundColor: colors.inkBlack,
+                        label: Text(
+                          '+ Add',
+                          style: context.textTheme.bodySmall?.copyWith(
+                            color: colors.creamBackground,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                        label: Text('${entry.key} (${entry.value})'),
-                      );
-                    }).toList(),
+                        onPressed: () => context.push(ClosetteRoutes.addItem),
+                      ),
+                    ],
                   ),
               ],
             ),
@@ -230,7 +272,7 @@ class ProfileScreen extends ConsumerWidget {
           if (unusedItems.isNotEmpty) ...[
             const SizedBox(height: ClosetteSpacing.lg),
             Text(
-              'Pieces Waiting to Be Styled',
+              'Ready to Style',
               style: context.textTheme.titleMedium,
             ),
             const SizedBox(height: ClosetteSpacing.sm),
@@ -281,27 +323,23 @@ class _StatCard extends StatelessWidget {
   const _StatCard({
     required this.label,
     required this.value,
-    required this.icon,
     required this.tint,
   });
 
   final String label;
   final String value;
-  final IconData icon;
   final Color tint;
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.closetteColors;
     return ClosetteCard(
       backgroundColor: tint,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: colors.cherryRed, size: 24),
-          const SizedBox(height: ClosetteSpacing.sm),
-          Text(value, style: context.textTheme.displayMedium),
           Text(label, style: context.textTheme.bodySmall),
+          const SizedBox(height: 4),
+          Text(value, style: context.textTheme.displayMedium),
         ],
       ),
     );

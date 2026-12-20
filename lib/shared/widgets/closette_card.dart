@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/constants.dart';
 import '../../core/theme.dart';
 
-/// Cozy café-styled card with soft-brown outline, large radius, and soft shadow.
+/// Clean borderless iOS bento-style card with subtle elevation.
 class ClosetteCard extends StatelessWidget {
   const ClosetteCard({
     super.key,
@@ -12,6 +12,7 @@ class ClosetteCard extends StatelessWidget {
     this.borderRadius = ClosetteRadii.lg,
     this.onTap,
     this.onLongPress,
+    this.showShadow = false,
   });
 
   final Widget child;
@@ -20,6 +21,7 @@ class ClosetteCard extends StatelessWidget {
   final double borderRadius;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
+  final bool showShadow;
 
   @override
   Widget build(BuildContext context) {
@@ -30,14 +32,15 @@ class ClosetteCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: backgroundColor ?? colors.cardCream,
         borderRadius: radius,
-        border: Border.all(color: colors.softBrown, width: 1.4),
-        boxShadow: [
-          BoxShadow(
-            color: colors.warmShadow,
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        boxShadow: showShadow
+            ? [
+                BoxShadow(
+                  color: colors.warmShadow,
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ]
+            : null,
       ),
       child: Material(
         color: Colors.transparent,
@@ -56,8 +59,7 @@ class ClosetteCard extends StatelessWidget {
   }
 }
 
-/// Banner-style café card (e.g. "Today's outfit", "Add new item") with
-/// a subtle handwritten eyebrow label and decorative corner icon.
+/// Crisp iOS widget-style banner card.
 class ClosetteBannerCard extends StatelessWidget {
   const ClosetteBannerCard({
     super.key,
@@ -66,6 +68,7 @@ class ClosetteBannerCard extends StatelessWidget {
     required this.subtitle,
     required this.icon,
     required this.accentBackground,
+    this.foregroundColor,
     this.trailing,
     this.onTap,
   });
@@ -75,12 +78,15 @@ class ClosetteBannerCard extends StatelessWidget {
   final String subtitle;
   final IconData icon;
   final Color accentBackground;
+  final Color? foregroundColor;
   final Widget? trailing;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.closetteColors;
+    final fg = foregroundColor ?? colors.inkBlack;
+
     return ClosetteCard(
       backgroundColor: accentBackground,
       borderRadius: ClosetteRadii.xl,
@@ -88,14 +94,13 @@ class ClosetteBannerCard extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 54,
-            height: 54,
+            width: 48,
+            height: 48,
             decoration: BoxDecoration(
-              color: colors.cardCream,
+              color: colors.creamBackground.withValues(alpha: 0.9),
               borderRadius: BorderRadius.circular(ClosetteRadii.md),
-              border: Border.all(color: colors.softBrown, width: 1.3),
             ),
-            child: Icon(icon, color: colors.cherryRed, size: 28),
+            child: Icon(icon, color: colors.inkBlack, size: 24),
           ),
           const SizedBox(width: ClosetteSpacing.md),
           Expanded(
@@ -104,20 +109,22 @@ class ClosetteBannerCard extends StatelessWidget {
               children: [
                 Text(
                   eyebrow,
-                  style: ClosetteTheme.handwrittenStyle(
+                  style: ClosetteTheme.eyebrowStyle(
                     context,
-                    fontSize: 17,
-                    color: colors.deepBlue,
+                    fontSize: 12,
+                    color: fg.withValues(alpha: 0.72),
                   ),
                 ),
                 Text(
                   title,
-                  style: context.textTheme.titleLarge,
+                  style: context.textTheme.titleLarge?.copyWith(color: fg),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
-                  style: context.textTheme.bodySmall,
+                  style: context.textTheme.bodySmall?.copyWith(
+                    color: fg.withValues(alpha: 0.78),
+                  ),
                 ),
               ],
             ),
@@ -129,7 +136,7 @@ class ClosetteBannerCard extends StatelessWidget {
             Icon(
               Icons.arrow_forward_ios_rounded,
               size: 16,
-              color: colors.softBrown,
+              color: fg.withValues(alpha: 0.7),
             ),
         ],
       ),

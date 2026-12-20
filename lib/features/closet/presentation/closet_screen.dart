@@ -171,27 +171,27 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen>
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('My Closet'),
+        title: const Text('Closet'),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(48),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: ClosetteSpacing.lg),
             child: Container(
               height: 42,
+              padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
                 color: colors.cardCream,
                 borderRadius: BorderRadius.circular(ClosetteRadii.pill),
-                border: Border.all(color: colors.softBrown, width: 1.2),
               ),
               child: TabBar(
                 controller: _tabController,
                 indicatorSize: TabBarIndicatorSize.tab,
                 dividerColor: Colors.transparent,
                 indicator: BoxDecoration(
-                  color: colors.powderBlue,
+                  color: colors.inkBlack,
                   borderRadius: BorderRadius.circular(ClosetteRadii.pill),
                 ),
-                labelColor: colors.deepBlue,
+                labelColor: colors.creamBackground,
                 unselectedLabelColor: colors.softBrownMuted,
                 labelStyle: context.textTheme.labelLarge,
                 tabs: const [
@@ -209,11 +209,11 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen>
         child: FloatingActionButton.extended(
           heroTag: 'closet_add_fab',
           onPressed: () => context.push(ClosetteRoutes.addItem),
-          backgroundColor: colors.cherryRed,
-          foregroundColor: colors.cardCream,
+          backgroundColor: colors.inkBlack,
+          foregroundColor: colors.creamBackground,
+          elevation: 2,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(ClosetteRadii.pill),
-            side: BorderSide(color: colors.softBrown, width: 1.4),
           ),
           icon: const Icon(Icons.add_rounded),
           label: const Text('Add Piece'),
@@ -424,19 +424,18 @@ class _ClosetGridCard extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: ClosetteSpacing.sm,
-                      vertical: 2,
+                      vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: colors.powderBlue,
+                      color: colors.creamBackground.withValues(alpha: 0.92),
                       borderRadius: BorderRadius.circular(ClosetteRadii.pill),
-                      border: Border.all(color: colors.softBrown, width: 1),
                     ),
                     child: Text(
                       item.category.label,
                       style: context.textTheme.bodySmall?.copyWith(
                         fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        color: colors.deepBlue,
+                        fontWeight: FontWeight.w700,
+                        color: colors.inkBlack,
                       ),
                     ),
                   ),

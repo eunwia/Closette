@@ -94,16 +94,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                 width: 46,
                                 height: 46,
                                 decoration: BoxDecoration(
-                                  color: colors.powderBlue,
+                                  color: colors.inkBlack,
                                   shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: colors.softBrown,
-                                    width: 1.4,
-                                  ),
                                 ),
                                 child: Icon(
                                   slide.icon,
-                                  color: colors.deepBlue,
+                                  color: colors.creamBackground,
                                 ),
                               ),
                             ),
@@ -112,10 +108,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         const SizedBox(height: ClosetteSpacing.xl),
                         Text(
                           slide.eyebrow,
-                          style: ClosetteTheme.handwrittenStyle(
+                          style: ClosetteTheme.eyebrowStyle(
                             context,
-                            fontSize: 22,
-                            color: colors.cherryRed,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: colors.cobaltBlue,
                           ),
                         ),
                         const SizedBox(height: ClosetteSpacing.xs),

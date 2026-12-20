@@ -136,17 +136,17 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Outfit Builder'),
+        title: const Text('Outfit Studio'),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: ClosetteSpacing.md),
+            padding: const EdgeInsets.only(right: ClosetteSpacing.lg),
             child: Center(
               child: Text(
                 'Swipe to match',
-                style: ClosetteTheme.handwrittenStyle(
+                style: ClosetteTheme.eyebrowStyle(
                   context,
-                  fontSize: 19,
-                  color: colors.deepBlue,
+                  fontSize: 13,
+                  color: colors.softBrownMuted,
                 ),
               ),
             ),
@@ -212,7 +212,6 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
                           color: colors.butterTint,
                           borderRadius:
                               BorderRadius.circular(ClosetteRadii.pill),
-                          border: Border.all(color: colors.softBrown, width: 1),
                         ),
                         child: Text(
                           'Tip: Add more pieces to unlock more combinations!',
@@ -351,7 +350,6 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
                   decoration: BoxDecoration(
                     color: colors.cardCream,
                     borderRadius: BorderRadius.circular(ClosetteRadii.pill),
-                    border: Border.all(color: colors.softBrown, width: 1),
                   ),
                   child: Text(
                     '${currentIndex + 1} / ${items.length}',
@@ -372,10 +370,9 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
                         horizontal: ClosetteSpacing.md,
                       ),
                       decoration: BoxDecoration(
-                        color: isLocked ? colors.powderBlue : colors.cardCream,
+                        color: isLocked ? colors.inkBlack : colors.cardCream,
                         borderRadius:
                             BorderRadius.circular(ClosetteRadii.pill),
-                        border: Border.all(color: colors.softBrown, width: 1.2),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -386,7 +383,7 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
                                 : Icons.lock_open_rounded,
                             size: 16,
                             color: isLocked
-                                ? colors.deepBlue
+                                ? colors.creamBackground
                                 : colors.softBrownMuted,
                           ),
                           const SizedBox(width: ClosetteSpacing.xs),
@@ -394,9 +391,9 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
                             isLocked ? 'Locked' : 'Lock',
                             style: context.textTheme.bodySmall?.copyWith(
                               color: isLocked
-                                  ? colors.deepBlue
-                                  : colors.softBrown,
-                              fontWeight: FontWeight.w800,
+                                  ? colors.creamBackground
+                                  : colors.inkBlack,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ],

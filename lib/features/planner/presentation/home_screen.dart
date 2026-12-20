@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/constants.dart';
 import '../../../core/router.dart';
 import '../../../core/theme.dart';
+import '../../../data/models/clothing_item_model.dart';
 import '../../../data/models/planned_outfit_model.dart';
 import '../../../data/models/saved_outfit_model.dart';
 import '../../../data/providers/database_providers.dart';
@@ -30,18 +31,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     _selectedDate = DateTime(now.year, now.month, now.day);
   }
 
-  String _greeting() {
-    final hour = DateTime.now().hour;
-    if (hour < 12) return 'Good morning!';
-    if (hour < 17) return 'Good afternoon!';
-    return 'Good evening!';
-  }
-
   List<DateTime> _currentWeekDays() {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final monday = today.subtract(Duration(days: today.weekday - 1));
-    return List.generate(7, (i) => monday.add(Duration(days: i)));
+    final sunday = today.subtract(Duration(days: today.weekday % 7));
+    return List.generate(7, (i) => sunday.add(Duration(days: i)));
   }
 
   Future<void> _pickOutfitForDate(
@@ -140,7 +134,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           if (isCurrent)
                             Icon(
                               Icons.check_circle_rounded,
-                              color: ctx.closetteColors.cherryRed,
+                              color: ctx.closetteColors.cobaltBlue,
                             ),
                         ],
                       ),
@@ -169,6 +163,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = context.closetteColors;
+    final itemsAsync = ref.watch(clothingItemsStreamProvider);
     final outfitsAsync = ref.watch(hydratedOutfitsProvider);
     final plansAsync = ref.watch(plannedOutfitsStreamProvider);
 
@@ -178,6 +173,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final selectedKey = PlannedOutfitModel.formatDateKey(_selectedDate);
     final weekDays = _currentWeekDays();
 
+    final items = itemsAsync.asData?.value ?? const <ClothingItemModel>[];
     final outfits = outfitsAsync.asData?.value ?? const <OutfitWithItems>[];
     final plans = plansAsync.asData?.value ?? const <PlannedOutfitModel>[];
 
@@ -192,235 +188,235 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final selectedOutfit =
         selectedPlan != null ? outfitsById[selectedPlan.outfitId] : null;
 
+    final totalWorn = outfits.fold<int>(0, (sum, o) => sum + o.outfit.wornCount);
+
     return Scaffold(
+      backgroundColor: colors.cardCream,
       body: SafeArea(
         bottom: false,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
             ClosetteSpacing.lg,
-            ClosetteSpacing.lg,
+            ClosetteSpacing.md,
             ClosetteSpacing.lg,
             116,
           ),
           children: [
+            // Crisp iOS top bar (inspired by Clucky + Jamie references)
             Row(
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                const MascotIllustration(size: 36),
+                const SizedBox(width: ClosetteSpacing.sm),
+                Text(
+                  'Closette',
+                  style: context.textTheme.displayMedium,
+                ),
+                const Spacer(),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: ClosetteSpacing.md,
+                    vertical: ClosetteSpacing.xs + 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.creamBackground,
+                    borderRadius: BorderRadius.circular(ClosetteRadii.pill),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        'Closette Café',
-                        style: ClosetteTheme.handwrittenStyle(
-                          context,
-                          fontSize: 22,
-                          color: colors.deepBlue,
-                        ),
+                      Icon(
+                        Icons.auto_awesome_rounded,
+                        size: 16,
+                        color: colors.cobaltBlue,
                       ),
+                      const SizedBox(width: 4),
                       Text(
-                        _greeting(),
-                        style: context.textTheme.displayMedium,
+                        '$totalWorn worn',
+                        style: context.textTheme.titleSmall,
                       ),
                     ],
                   ),
                 ),
-                const MascotIllustration(size: 64),
               ],
-            ).animate().fadeIn(duration: 240.ms),
+            ).animate().fadeIn(duration: 220.ms),
             const SizedBox(height: ClosetteSpacing.lg),
 
-            // Banner 1: Today's outfit
-            _buildTodaysOutfitBanner(today, todayOutfit, outfits),
+            // Clucky-inspired 7-day interactive week strip
+            Row(
+              children: weekDays.map((day) {
+                final key = PlannedOutfitModel.formatDateKey(day);
+                final isSelected = key == selectedKey;
+                final isToday = key == todayKey;
+                final hasPlan = plansByDate.containsKey(key);
+
+                return Expanded(
+                  child: GestureDetector(
+                    onTap: () => setState(() => _selectedDate = day),
+                    child: Column(
+                      children: [
+                        Text(
+                          DateFormat.E().format(day).substring(0, 2),
+                          style: context.textTheme.bodySmall?.copyWith(
+                            fontWeight:
+                                isSelected ? FontWeight.w800 : FontWeight.w600,
+                            color: isSelected
+                                ? colors.inkBlack
+                                : colors.softBrownMuted,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          width: 42,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? colors.inkBlack
+                                : (hasPlan
+                                    ? colors.powderBlue
+                                    : colors.creamBackground),
+                            borderRadius:
+                                BorderRadius.circular(ClosetteRadii.md),
+                          ),
+                          child: Center(
+                            child: Text(
+                              '${day.day}',
+                              style: context.textTheme.titleSmall?.copyWith(
+                                color: isSelected
+                                    ? colors.creamBackground
+                                    : colors.inkBlack,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: isToday
+                                ? colors.mintGreen
+                                : (hasPlan
+                                    ? colors.cobaltBlue
+                                    : Colors.transparent),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: ClosetteSpacing.lg),
+
+            // Hero "Today's Outfit" iOS Widget Card
+            Text(
+              _selectedDate == today
+                  ? 'Today\'s Look'
+                  : DateFormat.MMMMEEEEd().format(_selectedDate),
+              style: context.textTheme.titleLarge,
+            ),
+            const SizedBox(height: ClosetteSpacing.sm),
+            _buildHeroOutfitCard(
+              context,
+              date: _selectedDate,
+              planned: _selectedDate == today ? todayOutfit : selectedOutfit,
+              allOutfits: outfits,
+            ),
             const SizedBox(height: ClosetteSpacing.md),
 
-            // Banner 2: Add new item
-            ClosetteBannerCard(
-              eyebrow: 'Fresh in your wardrobe?',
-              title: 'Add New Piece',
-              subtitle: 'Snap a top or bottom to grow your digital closet',
-              icon: Icons.add_a_photo_rounded,
-              accentBackground: colors.powderBlue.withValues(alpha: 0.45),
-              onTap: () => context.push(ClosetteRoutes.addItem),
-            ).animate().fadeIn(duration: 260.ms, delay: 60.ms),
-            const SizedBox(height: ClosetteSpacing.xl),
-
-            // Week view outfit planner
+            // 2-up compact iOS bento stat tiles
             Row(
               children: [
-                Text(
-                  'This Week\'s Looks',
-                  style: context.textTheme.headlineSmall,
+                Expanded(
+                  child: ClosetteCard(
+                    backgroundColor: colors.creamBackground,
+                    onTap: () => context.go(ClosetteRoutes.closet),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('closet pieces', style: context.textTheme.bodySmall),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${items.length}',
+                          style: context.textTheme.displayMedium,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                const Spacer(),
-                Text(
-                  DateFormat.MMMM().format(_selectedDate),
-                  style: ClosetteTheme.handwrittenStyle(
-                    context,
-                    fontSize: 19,
-                    color: colors.deepBlue,
+                const SizedBox(width: ClosetteSpacing.md),
+                Expanded(
+                  child: ClosetteCard(
+                    backgroundColor: colors.creamBackground,
+                    onTap: () => context.go(ClosetteRoutes.outfits),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('saved outfits', style: context.textTheme.bodySmall),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${outfits.length}',
+                          style: context.textTheme.displayMedium,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: ClosetteSpacing.md),
-            SizedBox(
-              height: 80,
-              child: Row(
-                children: weekDays.map((day) {
-                  final key = PlannedOutfitModel.formatDateKey(day);
-                  final isSelected = key == selectedKey;
-                  final isToday = key == todayKey;
-                  final hasPlan = plansByDate.containsKey(key);
 
-                  return Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 2),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(ClosetteRadii.md),
-                        onTap: () => setState(() => _selectedDate = day),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? colors.powderBlue
-                                : colors.cardCream,
-                            borderRadius:
-                                BorderRadius.circular(ClosetteRadii.md),
-                            border: Border.all(
-                              color: isToday
-                                  ? colors.cherryRed
-                                  : colors.softBrown,
-                              width: isToday ? 1.8 : 1.2,
+            // Split feature card (Clucky "Your little farm" style)
+            ClosetteCard(
+              backgroundColor: colors.creamBackground,
+              onTap: () => context.push(ClosetteRoutes.addItem),
+              child: Row(
+                children: [
+                  Container(
+                    width: 96,
+                    height: 96,
+                    decoration: BoxDecoration(
+                      color: colors.powderBlue.withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(ClosetteRadii.md),
+                    ),
+                    child: const Center(
+                      child: MascotIllustration(size: 76),
+                    ),
+                  ),
+                  const SizedBox(width: ClosetteSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Grow your closet',
+                          style: context.textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Snap a new top or bottom to unlock more combos',
+                          style: context.textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: ClosetteSpacing.sm),
+                        ElevatedButton(
+                          onPressed: () => context.push(ClosetteRoutes.addItem),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: colors.cobaltBlue,
+                            minimumSize: const Size(0, 40),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: ClosetteSpacing.lg,
+                              vertical: ClosetteSpacing.xs,
                             ),
                           ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                DateFormat.E().format(day).substring(0, 2),
-                                style: context.textTheme.bodySmall?.copyWith(
-                                  color: isSelected
-                                      ? colors.deepBlue
-                                      : colors.softBrownMuted,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '${day.day}',
-                                style: context.textTheme.titleMedium?.copyWith(
-                                  color: isSelected
-                                      ? colors.deepBlue
-                                      : colors.softBrown,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Container(
-                                width: 7,
-                                height: 7,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: hasPlan
-                                      ? colors.cherryRed
-                                      : Colors.transparent,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-            const SizedBox(height: ClosetteSpacing.md),
-            ClosetteCard(
-              onTap: () => _pickOutfitForDate(
-                _selectedDate,
-                outfits,
-                selectedOutfit?.outfit.id,
-              ),
-              child: selectedOutfit == null
-                  ? Row(
-                      children: [
-                        Icon(
-                          Icons.calendar_today_rounded,
-                          color: colors.deepBlue,
-                        ),
-                        const SizedBox(width: ClosetteSpacing.md),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                DateFormat.MMMMEEEEd().format(_selectedDate),
-                                style: context.textTheme.titleSmall,
-                              ),
-                              Text(
-                                'No outfit planned — tap to assign one',
-                                style: context.textTheme.bodySmall,
-                              ),
-                            ],
-                          ),
-                        ),
-                        Icon(Icons.add_rounded, color: colors.cherryRed),
-                      ],
-                    )
-                  : Row(
-                      children: [
-                        SizedBox(
-                          width: 52,
-                          height: 68,
-                          child: Column(
-                            children: [
-                              Expanded(
-                                child: ClosetteImage(
-                                  imagePath: selectedOutfit.top?.imagePath,
-                                  borderRadius: 8,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Expanded(
-                                child: ClosetteImage(
-                                  imagePath: selectedOutfit.bottom?.imagePath,
-                                  borderRadius: 8,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: ClosetteSpacing.md),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                DateFormat.MMMMEEEEd().format(_selectedDate),
-                                style: context.textTheme.bodySmall,
-                              ),
-                              Text(
-                                selectedOutfit.outfit.name,
-                                style: context.textTheme.titleMedium,
-                              ),
-                              Text(
-                                selectedOutfit.outfit.occasion,
-                                style: context.textTheme.bodySmall?.copyWith(
-                                  color: colors.deepBlue,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () => _pickOutfitForDate(
-                            _selectedDate,
-                            outfits,
-                            selectedOutfit.outfit.id,
-                          ),
-                          child: const Text('Change'),
+                          child: const Text('Add piece'),
                         ),
                       ],
                     ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -428,94 +424,145 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  Widget _buildTodaysOutfitBanner(
-    DateTime today,
-    OutfitWithItems? todayOutfit,
-    List<OutfitWithItems> outfits,
-  ) {
+  Widget _buildHeroOutfitCard(
+    BuildContext context, {
+    required DateTime date,
+    required OutfitWithItems? planned,
+    required List<OutfitWithItems> allOutfits,
+  }) {
     final colors = context.closetteColors;
 
-    if (todayOutfit == null) {
-      return ClosetteBannerCard(
-        eyebrow: 'Today\'s outfit',
-        title: 'Nothing picked yet',
-        subtitle: 'Tap to choose a saved look for today',
-        icon: Icons.wb_sunny_rounded,
-        accentBackground: colors.butterTint,
-        onTap: () => _pickOutfitForDate(today, outfits, null),
-      );
-    }
-
     return ClosetteCard(
-      backgroundColor: colors.butterTint,
+      backgroundColor: colors.creamBackground,
       borderRadius: ClosetteRadii.xl,
-      onTap: () => context.push('/outfits/${todayOutfit.outfit.id}'),
-      child: Row(
+      padding: const EdgeInsets.all(ClosetteSpacing.lg),
+      child: Column(
         children: [
-          SizedBox(
-            width: 58,
-            height: 76,
-            child: Column(
+          if (planned == null) ...[
+            const MascotIllustration(size: 88),
+            const SizedBox(height: ClosetteSpacing.sm),
+            Text(
+              'No outfit planned yet',
+              style: context.textTheme.headlineSmall,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Pick a saved look or mix a fresh combo',
+              style: context.textTheme.bodySmall,
+            ),
+            const SizedBox(height: ClosetteSpacing.lg),
+            Row(
               children: [
                 Expanded(
-                  child: ClosetteImage(
-                    imagePath: todayOutfit.top?.imagePath,
-                    borderRadius: 10,
+                  child: ElevatedButton(
+                    onPressed: () => _pickOutfitForDate(date, allOutfits, null),
+                    child: const Text('Choose look'),
                   ),
                 ),
-                const SizedBox(height: 3),
+                const SizedBox(width: ClosetteSpacing.sm),
                 Expanded(
-                  child: ClosetteImage(
-                    imagePath: todayOutfit.bottom?.imagePath,
-                    borderRadius: 10,
+                  child: OutlinedButton(
+                    onPressed: () => context.go(ClosetteRoutes.builder),
+                    child: const Text('Open builder'),
                   ),
                 ),
               ],
             ),
-          ),
-          const SizedBox(width: ClosetteSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          ] else ...[
+            Row(
               children: [
-                Text(
-                  'Today\'s outfit',
-                  style: ClosetteTheme.handwrittenStyle(
-                    context,
-                    fontSize: 18,
-                    color: colors.deepBlue,
+                SizedBox(
+                  width: 72,
+                  height: 92,
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: ClosetteImage(
+                          imagePath: planned.top?.imagePath,
+                          borderRadius: 12,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Expanded(
+                        child: ClosetteImage(
+                          imagePath: planned.bottom?.imagePath,
+                          borderRadius: 12,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                Text(
-                  todayOutfit.outfit.name,
-                  style: context.textTheme.titleLarge,
-                ),
-                Text(
-                  '${todayOutfit.outfit.occasion} • Worn ${todayOutfit.outfit.wornCount}x',
-                  style: context.textTheme.bodySmall,
+                const SizedBox(width: ClosetteSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: ClosetteSpacing.sm,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.powderBlue.withValues(alpha: 0.4),
+                          borderRadius:
+                              BorderRadius.circular(ClosetteRadii.pill),
+                        ),
+                        child: Text(
+                          planned.outfit.occasion,
+                          style: context.textTheme.bodySmall?.copyWith(
+                            color: colors.inkBlack,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        planned.outfit.name,
+                        style: context.textTheme.headlineSmall,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Worn ${planned.outfit.wornCount} times',
+                        style: context.textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
-          ),
-          IconButton(
-            tooltip: 'Mark as worn',
-            onPressed: () async {
-              await ref
-                  .read(outfitRepositoryProvider)
-                  .markAsWorn(todayOutfit.outfit.id);
-              if (!mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Marked today\'s outfit as worn!')),
-              );
-            },
-            icon: Icon(
-              Icons.check_circle_rounded,
-              color: colors.cherryRed,
-              size: 28,
+            const SizedBox(height: ClosetteSpacing.lg),
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: () async {
+                      await ref
+                          .read(outfitRepositoryProvider)
+                          .markAsWorn(planned.outfit.id);
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Logged as worn today!')),
+                      );
+                    },
+                    child: const Text('Mark worn'),
+                  ),
+                ),
+                const SizedBox(width: ClosetteSpacing.sm),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => _pickOutfitForDate(
+                      date,
+                      allOutfits,
+                      planned.outfit.id,
+                    ),
+                    child: const Text('Change'),
+                  ),
+                ),
+              ],
             ),
-          ),
+          ],
         ],
       ),
-    );
+    ).animate().fadeIn(duration: 240.ms);
   }
 }

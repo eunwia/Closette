@@ -71,7 +71,7 @@ class SettingsScreen extends ConsumerWidget {
                     color: colors.deepBlue,
                   ),
                   title: const Text('Theme'),
-                  subtitle: const Text('Cozy Café Cream (Light theme only)'),
+                  subtitle: const Text('iOS Light (Light theme only)'),
                 ),
                 const Divider(),
                 SwitchListTile.adaptive(
@@ -114,12 +114,12 @@ class SettingsScreen extends ConsumerWidget {
             child: ListTile(
               contentPadding: EdgeInsets.zero,
               leading: Icon(
-                Icons.local_cafe_rounded,
-                color: colors.softBrown,
+                Icons.checkroom_rounded,
+                color: colors.inkBlack,
               ),
               title: const Text('About Closette'),
               subtitle: const Text(
-                'Closette v1.0.0 — Your cozy pocket closet & outfit studio.',
+                'Closette v1.0.0 — Your digital closet & outfit studio.',
               ),
             ),
           ),
