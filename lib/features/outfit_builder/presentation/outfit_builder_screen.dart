@@ -12,6 +12,7 @@ import '../../../data/providers/database_providers.dart';
 import '../../../shared/widgets/closette_card.dart';
 import '../../../shared/widgets/closette_image.dart';
 import '../../../shared/widgets/mascot_illustration.dart';
+import 'widgets/model_try_on_canvas.dart';
 
 class OutfitBuilderScreen extends ConsumerStatefulWidget {
   const OutfitBuilderScreen({super.key});
@@ -30,6 +31,7 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
   int _bottomIndex = 0;
   bool _lockTop = false;
   bool _lockBottom = false;
+  bool _showModelView = false;
   int _saveBounceKey = 0;
 
   @override
@@ -84,22 +86,58 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
   ) {
     HapticFeedback.lightImpact();
 
-    if (!_lockTop && tops.length > 1 && _topController.hasClients) {
+    if (!_lockTop && tops.length > 1) {
       final nextTop = _pickOtherIndex(tops.length, _topIndex);
-      _topController.animateToPage(
-        nextTop,
-        duration: const Duration(milliseconds: 380),
-        curve: Curves.easeOutBack,
-      );
+      if (_topController.hasClients) {
+        _topController.animateToPage(
+          nextTop,
+          duration: const Duration(milliseconds: 380),
+          curve: Curves.easeOutBack,
+        );
+      } else {
+        setState(() => _topIndex = nextTop);
+      }
     }
-    if (!_lockBottom && bottoms.length > 1 && _bottomController.hasClients) {
+    if (!_lockBottom && bottoms.length > 1) {
       final nextBottom = _pickOtherIndex(bottoms.length, _bottomIndex);
-      _bottomController.animateToPage(
-        nextBottom,
-        duration: const Duration(milliseconds: 380),
-        curve: Curves.easeOutBack,
+      if (_bottomController.hasClients) {
+        _bottomController.animateToPage(
+          nextBottom,
+          duration: const Duration(milliseconds: 380),
+          curve: Curves.easeOutBack,
+        );
+      } else {
+        setState(() => _bottomIndex = nextBottom);
+      }
+    }
+  }
+
+  void _cycleTop(int delta, int length) {
+    if (length <= 1) return;
+    HapticFeedback.selectionClick();
+    final next = (_topIndex + delta + length) % length;
+    if (_topController.hasClients) {
+      _topController.animateToPage(
+        next,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
       );
     }
+    setState(() => _topIndex = next);
+  }
+
+  void _cycleBottom(int delta, int length) {
+    if (length <= 1) return;
+    HapticFeedback.selectionClick();
+    final next = (_bottomIndex + delta + length) % length;
+    if (_bottomController.hasClients) {
+      _bottomController.animateToPage(
+        next,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+      );
+    }
+    setState(() => _bottomIndex = next);
   }
 
   Future<void> _openSaveSheet(
@@ -139,15 +177,14 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
         title: const Text('Outfit Studio'),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: ClosetteSpacing.lg),
+            padding: const EdgeInsets.only(right: ClosetteSpacing.md),
             child: Center(
-              child: Text(
-                'Swipe to match',
-                style: ClosetteTheme.eyebrowStyle(
-                  context,
-                  fontSize: 13,
-                  color: colors.softBrownMuted,
-                ),
+              child: _ViewModeToggle(
+                showModelView: _showModelView,
+                onChanged: (showModel) {
+                  HapticFeedback.selectionClick();
+                  setState(() => _showModelView = showModel);
+                },
               ),
             ),
           ),
@@ -221,48 +258,75 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
                         ),
                       ),
                     ),
-                  // Stacked live outfit preview: Upper Tops + Lower Bottoms
+                  // Stacked live outfit preview or 100% offline Model Try-On
                   Expanded(
-                    child: Column(
+                    child: IndexedStack(
+                      index: _showModelView ? 1 : 0,
                       children: [
-                        Expanded(
-                          child: _buildCategoryCarousel(
-                            label: 'Tops',
-                            items: tops,
-                            controller: _topController,
-                            currentIndex: _topIndex,
-                            isLocked: _lockTop,
-                            emptyTitle: 'No tops yet',
-                            onPageChanged: (i) {
-                              HapticFeedback.selectionClick();
-                              setState(() => _topIndex = i);
-                            },
-                            onToggleLock: () {
-                              HapticFeedback.selectionClick();
-                              setState(() => _lockTop = !_lockTop);
-                            },
-                            onAddTap: () => context.push(ClosetteRoutes.addItem),
-                          ),
+                        Column(
+                          children: [
+                            Expanded(
+                              child: _buildCategoryCarousel(
+                                label: 'Tops',
+                                items: tops,
+                                controller: _topController,
+                                currentIndex: _topIndex,
+                                isLocked: _lockTop,
+                                emptyTitle: 'No tops yet',
+                                onPageChanged: (i) {
+                                  HapticFeedback.selectionClick();
+                                  setState(() => _topIndex = i);
+                                },
+                                onToggleLock: () {
+                                  HapticFeedback.selectionClick();
+                                  setState(() => _lockTop = !_lockTop);
+                                },
+                                onAddTap: () =>
+                                    context.push(ClosetteRoutes.addItem),
+                              ),
+                            ),
+                            const SizedBox(height: ClosetteSpacing.sm),
+                            Expanded(
+                              child: _buildCategoryCarousel(
+                                label: 'Bottoms',
+                                items: bottoms,
+                                controller: _bottomController,
+                                currentIndex: _bottomIndex,
+                                isLocked: _lockBottom,
+                                emptyTitle: 'No bottoms yet',
+                                onPageChanged: (i) {
+                                  HapticFeedback.selectionClick();
+                                  setState(() => _bottomIndex = i);
+                                },
+                                onToggleLock: () {
+                                  HapticFeedback.selectionClick();
+                                  setState(() => _lockBottom = !_lockBottom);
+                                },
+                                onAddTap: () =>
+                                    context.push(ClosetteRoutes.addItem),
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: ClosetteSpacing.sm),
-                        Expanded(
-                          child: _buildCategoryCarousel(
-                            label: 'Bottoms',
-                            items: bottoms,
-                            controller: _bottomController,
-                            currentIndex: _bottomIndex,
-                            isLocked: _lockBottom,
-                            emptyTitle: 'No bottoms yet',
-                            onPageChanged: (i) {
-                              HapticFeedback.selectionClick();
-                              setState(() => _bottomIndex = i);
-                            },
-                            onToggleLock: () {
-                              HapticFeedback.selectionClick();
-                              setState(() => _lockBottom = !_lockBottom);
-                            },
-                            onAddTap: () => context.push(ClosetteRoutes.addItem),
-                          ),
+                        ModelTryOnCanvas(
+                          topItem: currentTop,
+                          bottomItem: currentBottom,
+                          topCount: tops.length,
+                          bottomCount: bottoms.length,
+                          topLocked: _lockTop,
+                          bottomLocked: _lockBottom,
+                          onPrevTop: () => _cycleTop(-1, tops.length),
+                          onNextTop: () => _cycleTop(1, tops.length),
+                          onPrevBottom: () => _cycleBottom(-1, bottoms.length),
+                          onNextBottom: () => _cycleBottom(1, bottoms.length),
+                          onToggleLockTop: () {
+                            HapticFeedback.selectionClick();
+                            setState(() => _lockTop = !_lockTop);
+                          },
+                          onToggleLockBottom: () {
+                            HapticFeedback.selectionClick();
+                            setState(() => _lockBottom = !_lockBottom);
+                          },
                         ),
                       ],
                     ),
@@ -493,6 +557,89 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
                 ),
         ),
       ],
+    );
+  }
+}
+
+class _ViewModeToggle extends StatelessWidget {
+  const _ViewModeToggle({
+    required this.showModelView,
+    required this.onChanged,
+  });
+
+  final bool showModelView;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.closetteColors;
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: colors.cardCream,
+        borderRadius: BorderRadius.circular(ClosetteRadii.pill),
+        border: Border.all(color: colors.hairline),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _buildSegment(
+            context: context,
+            label: 'Cards',
+            icon: Icons.view_agenda_outlined,
+            selected: !showModelView,
+            onTap: () => onChanged(false),
+          ),
+          _buildSegment(
+            context: context,
+            label: 'Model',
+            icon: Icons.accessibility_new_rounded,
+            selected: showModelView,
+            onTap: () => onChanged(true),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSegment({
+    required BuildContext context,
+    required String label,
+    required IconData icon,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    final colors = context.closetteColors;
+    return InkWell(
+      borderRadius: BorderRadius.circular(ClosetteRadii.pill),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected ? colors.inkBlack : Colors.transparent,
+          borderRadius: BorderRadius.circular(ClosetteRadii.pill),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 15,
+              color: selected ? colors.creamBackground : colors.softBrownMuted,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: context.textTheme.bodySmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                fontSize: 12,
+                color: selected ? colors.creamBackground : colors.inkBlack,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -128,4 +128,61 @@ void main() {
     expect(spyRepo.saved.length, 1);
     expect(spyRepo.saved.first.name, 'Cardigan & Pleated Skirt');
   });
+
+  testWidgets('OutfitBuilderScreen switches to Model try-on view and swaps preset',
+      (tester) async {
+    final now = DateTime(2026, 12, 20);
+    final items = [
+      ClothingItemModel(
+        id: 'top-1',
+        imagePath: '',
+        category: ClothingCategory.top,
+        subtype: 'Blouse',
+        colorTags: const ['Cream'],
+        styleTags: const ['Chic'],
+        createdAt: now,
+      ),
+      ClothingItemModel(
+        id: 'bottom-1',
+        imagePath: '',
+        category: ClothingCategory.bottom,
+        subtype: 'Jeans',
+        colorTags: const ['Denim'],
+        styleTags: const ['Casual'],
+        createdAt: now,
+      ),
+    ];
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          clothingItemsStreamProvider.overrideWith(
+            (ref) => Stream.value(items),
+          ),
+        ],
+        child: MaterialApp(
+          theme: ClosetteTheme.light(),
+          home: const OutfitBuilderScreen(),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    // Switch to Model view
+    await tester.tap(find.text('Model'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Drag or pinch clothes to adjust fit'), findsOneWidget);
+    expect(find.text('Mei'), findsOneWidget);
+
+    // Open model picker and choose Sora
+    await tester.tap(find.text('Mei'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose Model'), findsOneWidget);
+
+    await tester.tap(find.text('Sora'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sora'), findsOneWidget);
+  });
 }
