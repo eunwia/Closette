@@ -530,7 +530,10 @@ class _ModelTryOnCanvasState extends State<ModelTryOnCanvas> {
               onScaleUpdate: (details) {
                 if (isLocked) return;
                 final delta = (details.focalPoint - _baseFocal) / _canvasZoom;
-                final nextScale = (_baseScale * details.scale).clamp(0.55, 1.85);
+                // Boost pinch sensitivity so small finger movements scale smoothly.
+                final boostedScale = 1.0 + (details.scale - 1.0) * 1.65;
+                final nextScale =
+                    (_baseScale * boostedScale).clamp(0.45, 2.4);
                 setState(() {
                   if (isTop) {
                     _topOffset = _startOffset + delta;
@@ -541,8 +544,7 @@ class _ModelTryOnCanvasState extends State<ModelTryOnCanvas> {
                   }
                 });
               },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
+              child: Container(
                 width: baseWidth,
                 height: baseHeight,
                 decoration: BoxDecoration(
@@ -554,35 +556,38 @@ class _ModelTryOnCanvasState extends State<ModelTryOnCanvas> {
                         )
                       : null,
                 ),
-                child: hasFile
-                    ? Image.file(
-                        file,
-                        fit: BoxFit.contain,
-                      )
-                    : Center(
-                        child: Container(
-                          padding: const EdgeInsets.all(ClosetteSpacing.md),
-                          decoration: BoxDecoration(
-                            color: colors.creamBackground.withValues(alpha: 0.9),
-                            borderRadius:
-                                BorderRadius.circular(ClosetteRadii.md),
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.checkroom_rounded,
-                                color: colors.softBrownMuted,
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                item.subtype,
-                                style: context.textTheme.bodySmall,
-                              ),
-                            ],
+                child: RepaintBoundary(
+                  child: hasFile
+                      ? Image.file(
+                          file,
+                          fit: BoxFit.contain,
+                        )
+                      : Center(
+                          child: Container(
+                            padding: const EdgeInsets.all(ClosetteSpacing.md),
+                            decoration: BoxDecoration(
+                              color:
+                                  colors.creamBackground.withValues(alpha: 0.9),
+                              borderRadius:
+                                  BorderRadius.circular(ClosetteRadii.md),
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.checkroom_rounded,
+                                  color: colors.softBrownMuted,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  item.subtype,
+                                  style: context.textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
+                ),
               ),
             ),
           ),
