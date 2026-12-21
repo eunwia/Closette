@@ -13,6 +13,7 @@ import '../../../data/providers/database_providers.dart';
 import '../../../shared/widgets/closette_card.dart';
 import '../../../shared/widgets/closette_image.dart';
 import '../../../shared/widgets/mascot_illustration.dart';
+import 'widgets/monthly_sticker_calendar.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -23,12 +24,15 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   late DateTime _selectedDate;
+  late DateTime _focusedMonth;
+  bool _showMonthView = true;
 
   @override
   void initState() {
     super.initState();
     final now = DateTime.now();
     _selectedDate = DateTime(now.year, now.month, now.day);
+    _focusedMonth = DateTime(now.year, now.month, 1);
   }
 
   List<DateTime> _currentWeekDays() {
@@ -241,73 +245,121 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ).animate().fadeIn(duration: 220.ms),
             const SizedBox(height: ClosetteSpacing.lg),
 
-            // Clucky-inspired 7-day interactive week strip
+            // Week / Month calendar toggle + Sticker Calendar
             Row(
-              children: weekDays.map((day) {
-                final key = PlannedOutfitModel.formatDateKey(day);
-                final isSelected = key == selectedKey;
-                final isToday = key == todayKey;
-                final hasPlan = plansByDate.containsKey(key);
+              children: [
+                Text(
+                  'Outfit Calendar',
+                  style: context.textTheme.titleMedium,
+                ),
+                const Spacer(),
+                _CalendarViewToggle(
+                  showMonthView: _showMonthView,
+                  onChanged: (v) => setState(() => _showMonthView = v),
+                ),
+              ],
+            ),
+            const SizedBox(height: ClosetteSpacing.sm),
 
-                return Expanded(
-                  child: GestureDetector(
-                    onTap: () => setState(() => _selectedDate = day),
-                    child: Column(
-                      children: [
-                        Text(
-                          DateFormat.E().format(day).substring(0, 2),
-                          style: context.textTheme.bodySmall?.copyWith(
-                            fontWeight:
-                                isSelected ? FontWeight.w800 : FontWeight.w600,
-                            color: isSelected
-                                ? colors.inkBlack
-                                : colors.softBrownMuted,
+            if (_showMonthView)
+              MonthlyStickerCalendar(
+                focusedMonth: _focusedMonth,
+                selectedDate: _selectedDate,
+                today: today,
+                plansByDate: plansByDate,
+                outfitsById: outfitsById,
+                onPreviousMonth: () => setState(() {
+                  _focusedMonth = DateTime(
+                    _focusedMonth.year,
+                    _focusedMonth.month - 1,
+                    1,
+                  );
+                }),
+                onNextMonth: () => setState(() {
+                  _focusedMonth = DateTime(
+                    _focusedMonth.year,
+                    _focusedMonth.month + 1,
+                    1,
+                  );
+                }),
+                onSelectDate: (day) {
+                  final alreadySelected =
+                      PlannedOutfitModel.formatDateKey(day) == selectedKey;
+                  setState(() => _selectedDate = day);
+                  if (alreadySelected) {
+                    final plan = plansByDate[PlannedOutfitModel.formatDateKey(day)];
+                    _pickOutfitForDate(day, outfits, plan?.outfitId);
+                  }
+                },
+              )
+            else
+              // Clucky-inspired 7-day interactive week strip
+              Row(
+                children: weekDays.map((day) {
+                  final key = PlannedOutfitModel.formatDateKey(day);
+                  final isSelected = key == selectedKey;
+                  final isToday = key == todayKey;
+                  final hasPlan = plansByDate.containsKey(key);
+
+                  return Expanded(
+                    child: GestureDetector(
+                      onTap: () => setState(() => _selectedDate = day),
+                      child: Column(
+                        children: [
+                          Text(
+                            DateFormat.E().format(day).substring(0, 2),
+                            style: context.textTheme.bodySmall?.copyWith(
+                              fontWeight:
+                                  isSelected ? FontWeight.w800 : FontWeight.w600,
+                              color: isSelected
+                                  ? colors.inkBlack
+                                  : colors.softBrownMuted,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 6),
-                        AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          width: 42,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? colors.inkBlack
-                                : (hasPlan
-                                    ? colors.powderBlue
-                                    : colors.creamBackground),
-                            borderRadius:
-                                BorderRadius.circular(ClosetteRadii.md),
-                          ),
-                          child: Center(
-                            child: Text(
-                              '${day.day}',
-                              style: context.textTheme.titleSmall?.copyWith(
-                                color: isSelected
-                                    ? colors.creamBackground
-                                    : colors.inkBlack,
+                          const SizedBox(height: 6),
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            width: 42,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? colors.inkBlack
+                                  : (hasPlan
+                                      ? colors.powderBlue
+                                      : colors.creamBackground),
+                              borderRadius:
+                                  BorderRadius.circular(ClosetteRadii.md),
+                            ),
+                            child: Center(
+                              child: Text(
+                                '${day.day}',
+                                style: context.textTheme.titleSmall?.copyWith(
+                                  color: isSelected
+                                      ? colors.creamBackground
+                                      : colors.inkBlack,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 5),
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: isToday
-                                ? colors.mintGreen
-                                : (hasPlan
-                                    ? colors.cobaltBlue
-                                    : Colors.transparent),
+                          const SizedBox(height: 5),
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: isToday
+                                  ? colors.mintGreen
+                                  : (hasPlan
+                                      ? colors.cobaltBlue
+                                      : Colors.transparent),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                );
-              }).toList(),
-            ),
+                  );
+                }).toList(),
+              ),
             const SizedBox(height: ClosetteSpacing.lg),
 
             // Hero "Today's Outfit" iOS Widget Card
@@ -325,6 +377,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               allOutfits: outfits,
             ),
             const SizedBox(height: ClosetteSpacing.md),
+
+            // Monthly chronological outfit log (when in Month view)
+            if (_showMonthView)
+              _buildMonthlyLog(
+                context,
+                focusedMonth: _focusedMonth,
+                plans: plans,
+                outfitsById: outfitsById,
+                allOutfits: outfits,
+              ),
 
             // 2-up compact iOS bento stat tiles
             Row(
@@ -564,5 +626,197 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ],
       ),
     ).animate().fadeIn(duration: 240.ms);
+  }
+
+  Widget _buildMonthlyLog(
+    BuildContext context, {
+    required DateTime focusedMonth,
+    required List<PlannedOutfitModel> plans,
+    required Map<String, OutfitWithItems> outfitsById,
+    required List<OutfitWithItems> allOutfits,
+  }) {
+    final colors = context.closetteColors;
+    final monthPrefix =
+        '${focusedMonth.year.toString().padLeft(4, '0')}-${focusedMonth.month.toString().padLeft(2, '0')}-';
+
+    final monthEntries = plans
+        .where((p) => p.dateKey.startsWith(monthPrefix))
+        .where((p) => outfitsById.containsKey(p.outfitId))
+        .toList()
+      ..sort((a, b) => b.dateKey.compareTo(a.dateKey));
+
+    if (monthEntries.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '${DateFormat.MMMM().format(focusedMonth)} Log',
+          style: context.textTheme.titleMedium,
+        ),
+        const SizedBox(height: ClosetteSpacing.sm),
+        ...monthEntries.map((plan) {
+          final entry = outfitsById[plan.outfitId]!;
+          final parsedDate = DateTime.tryParse(plan.dateKey);
+          final dateLabel = parsedDate != null
+              ? DateFormat.MMMd().format(parsedDate)
+              : plan.dateKey;
+
+          return Padding(
+            padding: const EdgeInsets.only(bottom: ClosetteSpacing.sm),
+            child: ClosetteCard(
+              backgroundColor: colors.creamBackground,
+              padding: const EdgeInsets.all(ClosetteSpacing.sm),
+              onTap: parsedDate != null
+                  ? () {
+                      setState(() => _selectedDate = parsedDate);
+                      _pickOutfitForDate(
+                        parsedDate,
+                        allOutfits,
+                        entry.outfit.id,
+                      );
+                    }
+                  : null,
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 44,
+                    height: 54,
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: ClosetteImage(
+                            imagePath: entry.top?.imagePath,
+                            borderRadius: 6,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Expanded(
+                          child: ClosetteImage(
+                            imagePath: entry.bottom?.imagePath,
+                            borderRadius: 6,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: ClosetteSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          entry.outfit.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.textTheme.titleSmall,
+                        ),
+                        Text(
+                          '$dateLabel • ${entry.outfit.occasion}',
+                          style: context.textTheme.bodySmall?.copyWith(
+                            color: colors.softBrownMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        '${entry.outfit.wornCount}',
+                        style: context.textTheme.titleMedium?.copyWith(
+                          color: colors.cobaltBlue,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        'worn',
+                        style: context.textTheme.bodySmall?.copyWith(
+                          color: colors.softBrownMuted,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        }),
+        const SizedBox(height: ClosetteSpacing.sm),
+      ],
+    );
+  }
+}
+
+class _CalendarViewToggle extends StatelessWidget {
+  const _CalendarViewToggle({
+    required this.showMonthView,
+    required this.onChanged,
+  });
+
+  final bool showMonthView;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.closetteColors;
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: colors.creamBackground,
+        borderRadius: BorderRadius.circular(ClosetteRadii.pill),
+        border: Border.all(color: colors.hairline),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _buildChip(
+            context: context,
+            label: 'Month',
+            selected: showMonthView,
+            onTap: () => onChanged(true),
+          ),
+          _buildChip(
+            context: context,
+            label: 'Week',
+            selected: !showMonthView,
+            onTap: () => onChanged(false),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildChip({
+    required BuildContext context,
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    final colors = context.closetteColors;
+    return InkWell(
+      borderRadius: BorderRadius.circular(ClosetteRadii.pill),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: selected ? colors.inkBlack : Colors.transparent,
+          borderRadius: BorderRadius.circular(ClosetteRadii.pill),
+        ),
+        child: Text(
+          label,
+          style: context.textTheme.bodySmall?.copyWith(
+            fontWeight: FontWeight.w700,
+            fontSize: 11,
+            color: selected ? colors.creamBackground : colors.softBrownMuted,
+          ),
+        ),
+      ),
+    );
   }
 }
