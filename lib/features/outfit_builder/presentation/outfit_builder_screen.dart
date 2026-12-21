@@ -526,9 +526,22 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Expanded(
-                                child: ClosetteImage(
-                                  imagePath: item.imagePath,
-                                  borderRadius: ClosetteRadii.md,
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: colors.creamBackground
+                                        .withValues(alpha: 0.7),
+                                    borderRadius: BorderRadius.circular(
+                                      ClosetteRadii.md,
+                                    ),
+                                  ),
+                                  padding: const EdgeInsets.all(
+                                    ClosetteSpacing.xs,
+                                  ),
+                                  child: ClosetteImage(
+                                    imagePath: item.imagePath,
+                                    fit: BoxFit.contain,
+                                    borderRadius: ClosetteRadii.md,
+                                  ),
                                 ),
                               ),
                               const SizedBox(height: ClosetteSpacing.xs),
