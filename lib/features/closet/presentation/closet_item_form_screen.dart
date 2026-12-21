@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -43,7 +44,7 @@ class _ClosetItemFormScreenState extends ConsumerState<ClosetItemFormScreen> {
   ClothingItemModel? _existingItem;
   String? _pickedRawPath;
   String? _savedImagePath;
-  _CropPreset _cropPreset = _CropPreset.portrait;
+  _CropPreset _cropPreset = _CropPreset.full;
   bool _removeBg = false;
 
   ClothingCategory _category = ClothingCategory.top;
@@ -133,36 +134,45 @@ class _ClosetItemFormScreenState extends ConsumerState<ClosetItemFormScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
           return SafeArea(
-            child: Padding(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.all(ClosetteSpacing.xl),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'Crop & Confirm Photo',
+                    'Confirm Photo',
                     style: ctx.textTheme.headlineSmall,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: ClosetteSpacing.xs),
+                  Text(
+                    'Choose framing & background cutout',
+                    style: ctx.textTheme.bodySmall?.copyWith(
+                      color: colors.softBrownMuted,
+                    ),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: ClosetteSpacing.md),
                   Center(
                     child: Container(
-                      height: 240,
+                      height: 230,
                       width: tempPreset.aspectRatio == null
-                          ? 220
-                          : 240 * tempPreset.aspectRatio!,
+                          ? 230
+                          : 230 * tempPreset.aspectRatio!,
                       decoration: BoxDecoration(
-                        color: colors.creamBackground,
+                        color: colors.cardCream,
                         borderRadius: BorderRadius.circular(ClosetteRadii.lg),
-                        border:
-                            Border.all(color: colors.softBrown, width: 1.5),
+                        border: Border.all(color: colors.hairline),
                       ),
                       child: ClipRRect(
                         borderRadius:
-                            BorderRadius.circular(ClosetteRadii.lg - 2),
+                            BorderRadius.circular(ClosetteRadii.lg - 1),
                         child: Image.file(
                           File(rawPath),
-                          fit: BoxFit.cover,
+                          fit: tempPreset == _CropPreset.full
+                              ? BoxFit.contain
+                              : BoxFit.cover,
                         ),
                       ),
                     ),
@@ -185,9 +195,9 @@ class _ClosetItemFormScreenState extends ConsumerState<ClosetItemFormScreen> {
                   SwitchListTile.adaptive(
                     value: tempRemoveBg,
                     onChanged: (v) => setSheetState(() => tempRemoveBg = v),
-                    title: const Text('Remove background (beta)'),
+                    title: const Text('Remove background'),
                     subtitle: const Text(
-                      'Uses on-device segmentation when supported',
+                      'Creates a clean sticker cutout for Outfit Studio',
                     ),
                     activeTrackColor: colors.powderBlue,
                     activeThumbColor: colors.deepBlue,
@@ -206,8 +216,10 @@ class _ClosetItemFormScreenState extends ConsumerState<ClosetItemFormScreen> {
                       Expanded(
                         child: ElevatedButton(
                           onPressed: () {
-                            _cropPreset = tempPreset;
-                            _removeBg = tempRemoveBg;
+                            setState(() {
+                              _cropPreset = tempPreset;
+                              _removeBg = tempRemoveBg;
+                            });
                             Navigator.of(ctx).pop(true);
                           },
                           child: const Text('Use Photo'),
@@ -240,7 +252,7 @@ class _ClosetItemFormScreenState extends ConsumerState<ClosetItemFormScreen> {
     if (activePath == null || activePath.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Please add a photo of your item first!'),
+          content: Text('Please add a photo of your piece first!'),
         ),
       );
       return;
@@ -307,14 +319,20 @@ class _ClosetItemFormScreenState extends ConsumerState<ClosetItemFormScreen> {
   Widget build(BuildContext context) {
     final colors = context.closetteColors;
     final subtypes = ClosetteSubtypes.forCategory(_category);
+    final hasPhoto = (_pickedRawPath ?? _savedImagePath)?.isNotEmpty == true;
 
     return Scaffold(
+      backgroundColor: colors.cardCream,
       appBar: AppBar(
+        backgroundColor: colors.cardCream,
         title: Text(widget.isEditing ? 'Edit Piece' : 'Add to Closet'),
         actions: [
           IconButton(
             tooltip: _isFavorite ? 'Remove favorite' : 'Mark favorite',
-            onPressed: () => setState(() => _isFavorite = !_isFavorite),
+            onPressed: () {
+              HapticFeedback.selectionClick();
+              setState(() => _isFavorite = !_isFavorite);
+            },
             icon: Icon(
               _isFavorite
                   ? Icons.favorite_rounded
@@ -324,6 +342,43 @@ class _ClosetItemFormScreenState extends ConsumerState<ClosetItemFormScreen> {
           ),
         ],
       ),
+      bottomNavigationBar: _isLoading
+          ? null
+          : Container(
+              decoration: BoxDecoration(
+                color: colors.creamBackground,
+                border: Border(top: BorderSide(color: colors.hairline)),
+              ),
+              padding: EdgeInsets.fromLTRB(
+                ClosetteSpacing.lg,
+                ClosetteSpacing.md,
+                ClosetteSpacing.lg,
+                ClosetteSpacing.md + MediaQuery.of(context).padding.bottom,
+              ),
+              child: ElevatedButton.icon(
+                onPressed: _isSaving ? null : _saveItem,
+                icon: _isSaving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Icon(
+                        hasPhoto
+                            ? Icons.check_rounded
+                            : Icons.add_a_photo_rounded,
+                      ),
+                label: Text(
+                  _isSaving
+                      ? 'Saving...'
+                      : (widget.isEditing
+                          ? 'Save Changes'
+                          : (hasPhoto
+                              ? 'Add to Closet'
+                              : 'Add Photo & Save')),
+                ),
+              ),
+            ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
@@ -331,195 +386,89 @@ class _ClosetItemFormScreenState extends ConsumerState<ClosetItemFormScreen> {
                 ClosetteSpacing.lg,
                 ClosetteSpacing.sm,
                 ClosetteSpacing.lg,
-                ClosetteSpacing.xxl,
+                ClosetteSpacing.xl,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _buildPhotoSection(colors),
-                  const SizedBox(height: ClosetteSpacing.xl),
-                  Text('Category', style: context.textTheme.titleMedium),
-                  const SizedBox(height: ClosetteSpacing.sm),
-                  Row(
-                    children: ClothingCategory.values.map((cat) {
-                      final selected = _category == cat;
-                      return Expanded(
-                        child: Padding(
-                          padding: EdgeInsets.only(
-                            right: cat == ClothingCategory.top
-                                ? ClosetteSpacing.sm
-                                : 0,
-                          ),
-                          child: ChoiceChip(
-                            label: Center(child: Text(cat.label)),
-                            selected: selected,
-                            onSelected: (_) {
-                              setState(() {
-                                _category = cat;
-                                final validSubtypes =
-                                    ClosetteSubtypes.forCategory(cat);
-                                if (!validSubtypes.contains(_subtype)) {
-                                  _subtype = validSubtypes.first;
-                                }
-                              });
-                            },
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: ClosetteSpacing.lg),
-                  Text('Type', style: context.textTheme.titleMedium),
-                  const SizedBox(height: ClosetteSpacing.sm),
-                  Wrap(
-                    spacing: ClosetteSpacing.sm,
-                    runSpacing: ClosetteSpacing.xs,
-                    children: subtypes.map((s) {
-                      return ChoiceChip(
-                        label: Text(s),
-                        selected: _subtype == s,
-                        onSelected: (_) => setState(() => _subtype = s),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: ClosetteSpacing.lg),
-                  Text('Colors', style: context.textTheme.titleMedium),
-                  const SizedBox(height: ClosetteSpacing.sm),
-                  Wrap(
-                    spacing: ClosetteSpacing.sm,
-                    runSpacing: ClosetteSpacing.xs,
-                    children: ClosetteColorTags.all.map((tag) {
-                      final selected = _selectedColors.contains(tag.name);
-                      return FilterChip(
-                        avatar: Container(
-                          width: 14,
-                          height: 14,
-                          decoration: BoxDecoration(
-                            color: tag.swatch,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: colors.softBrown,
-                              width: 1,
-                            ),
-                          ),
-                        ),
-                        label: Text(tag.name),
-                        selected: selected,
-                        onSelected: (v) {
-                          setState(() {
-                            if (v) {
-                              _selectedColors.add(tag.name);
-                            } else {
-                              _selectedColors.remove(tag.name);
-                            }
-                          });
-                        },
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: ClosetteSpacing.lg),
-                  Text('Style Vibes', style: context.textTheme.titleMedium),
-                  const SizedBox(height: ClosetteSpacing.sm),
-                  Wrap(
-                    spacing: ClosetteSpacing.sm,
-                    runSpacing: ClosetteSpacing.xs,
-                    children: ClosetteStyles.all.map((style) {
-                      final selected = _selectedStyles.contains(style);
-                      return FilterChip(
-                        label: Text(style),
-                        selected: selected,
-                        onSelected: (v) {
-                          setState(() {
-                            if (v) {
-                              _selectedStyles.add(style);
-                            } else {
-                              _selectedStyles.remove(style);
-                            }
-                          });
-                        },
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: ClosetteSpacing.lg),
-                  TextField(
-                    controller: _brandController,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: const InputDecoration(
-                      labelText: 'Brand (optional)',
-                      hintText: 'e.g. Uniqlo, Vintage, Handmade',
-                    ),
-                  ),
+                  _buildPhotoCard(colors),
                   const SizedBox(height: ClosetteSpacing.md),
-                  TextField(
-                    controller: _notesController,
-                    maxLines: 3,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(
-                      labelText: 'Notes (optional)',
-                      hintText: 'e.g. Soft knit, pairs nicely with denim',
-                    ),
-                  ),
-                  const SizedBox(height: ClosetteSpacing.xl),
-                  ElevatedButton.icon(
-                    onPressed: _isSaving ? null : _saveItem,
-                    icon: _isSaving
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.check_rounded),
-                    label: Text(
-                      _isSaving
-                          ? 'Saving...'
-                          : (widget.isEditing
-                              ? 'Save Changes'
-                              : 'Add to Closet'),
-                    ),
-                  ),
+                  _buildCategoryAndTypeCard(colors, subtypes),
+                  const SizedBox(height: ClosetteSpacing.md),
+                  _buildColorsAndStylesCard(colors),
+                  const SizedBox(height: ClosetteSpacing.md),
+                  _buildDetailsCard(colors),
                 ],
-              ).animate().fadeIn(duration: 240.ms),
+              ).animate().fadeIn(duration: 220.ms),
             ),
     );
   }
 
-  Widget _buildPhotoSection(ClosetteColors colors) {
+  Widget _buildPhotoCard(ClosetteColors colors) {
     final previewPath = _pickedRawPath ?? _savedImagePath;
+    final hasPhoto = previewPath != null && previewPath.isNotEmpty;
+
     return ClosetteCard(
+      backgroundColor: colors.creamBackground,
       padding: const EdgeInsets.all(ClosetteSpacing.md),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           AspectRatio(
             aspectRatio: 4 / 3,
-            child: previewPath != null && previewPath.isNotEmpty
-                ? ClosetteImage(
-                    imagePath: previewPath,
-                    borderRadius: ClosetteRadii.md,
-                  )
-                : Container(
+            child: hasPhoto
+                ? Container(
                     decoration: BoxDecoration(
-                      color: colors.butterTint.withValues(alpha: 0.45),
+                      color: colors.cardCream,
                       borderRadius: BorderRadius.circular(ClosetteRadii.md),
-                      border: Border.all(
-                        color: colors.softBrown.withValues(alpha: 0.3),
-                      ),
+                      border: Border.all(color: colors.hairline),
                     ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.add_a_photo_rounded,
-                          size: 42,
-                          color: colors.deepBlue,
-                        ),
-                        const SizedBox(height: ClosetteSpacing.sm),
-                        Text(
-                          'Snap or pick a clothing photo',
-                          style: context.textTheme.bodyMedium?.copyWith(
-                            color: colors.softBrownMuted,
+                    padding: const EdgeInsets.all(ClosetteSpacing.xs),
+                    child: ClosetteImage(
+                      imagePath: previewPath,
+                      fit: BoxFit.contain,
+                      borderRadius: ClosetteRadii.md,
+                    ),
+                  )
+                : InkWell(
+                    borderRadius: BorderRadius.circular(ClosetteRadii.md),
+                    onTap: () => _pickImage(ImageSource.gallery),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: colors.cardCream,
+                        borderRadius: BorderRadius.circular(ClosetteRadii.md),
+                        border: Border.all(color: colors.hairline),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 56,
+                            height: 56,
+                            decoration: BoxDecoration(
+                              color: colors.powderBlue.withValues(alpha: 0.35),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Icons.add_a_photo_rounded,
+                              size: 28,
+                              color: colors.deepBlue,
+                            ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: ClosetteSpacing.sm),
+                          Text(
+                            'Add a photo of your piece',
+                            style: context.textTheme.titleSmall,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Plain backgrounds make cleaner cutouts',
+                            style: context.textTheme.bodySmall?.copyWith(
+                              color: colors.softBrownMuted,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
           ),
@@ -533,7 +482,7 @@ class _ClosetItemFormScreenState extends ConsumerState<ClosetItemFormScreen> {
                   label: const Text('Camera'),
                 ),
               ),
-              const SizedBox(width: ClosetteSpacing.md),
+              const SizedBox(width: ClosetteSpacing.sm),
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: () => _pickImage(ImageSource.gallery),
@@ -542,6 +491,240 @@ class _ClosetItemFormScreenState extends ConsumerState<ClosetItemFormScreen> {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: ClosetteSpacing.xs),
+          SwitchListTile.adaptive(
+            value: _removeBg,
+            onChanged: (v) {
+              HapticFeedback.selectionClick();
+              setState(() => _removeBg = v);
+            },
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            activeTrackColor: colors.powderBlue,
+            activeThumbColor: colors.deepBlue,
+            title: Text(
+              'Remove background',
+              style: context.textTheme.titleSmall,
+            ),
+            subtitle: Text(
+              'Auto-cuts out the garment on save',
+              style: context.textTheme.bodySmall?.copyWith(
+                color: colors.softBrownMuted,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCategoryAndTypeCard(
+    ClosetteColors colors,
+    List<String> subtypes,
+  ) {
+    return ClosetteCard(
+      backgroundColor: colors.creamBackground,
+      padding: const EdgeInsets.all(ClosetteSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Category', style: context.textTheme.titleMedium),
+          const SizedBox(height: ClosetteSpacing.sm),
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: colors.cardCream,
+              borderRadius: BorderRadius.circular(ClosetteRadii.pill),
+            ),
+            child: Row(
+              children: ClothingCategory.values.map((cat) {
+                final selected = _category == cat;
+                return Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(ClosetteRadii.pill),
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() {
+                        _category = cat;
+                        final validSubtypes =
+                            ClosetteSubtypes.forCategory(cat);
+                        if (!validSubtypes.contains(_subtype)) {
+                          _subtype = validSubtypes.first;
+                        }
+                      });
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? colors.inkBlack
+                            : Colors.transparent,
+                        borderRadius:
+                            BorderRadius.circular(ClosetteRadii.pill),
+                      ),
+                      child: Center(
+                        child: Text(
+                          cat.label,
+                          style: context.textTheme.titleSmall?.copyWith(
+                            color: selected
+                                ? colors.creamBackground
+                                : colors.softBrownMuted,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          const SizedBox(height: ClosetteSpacing.lg),
+          Text('Type', style: context.textTheme.titleMedium),
+          const SizedBox(height: ClosetteSpacing.sm),
+          Wrap(
+            spacing: ClosetteSpacing.sm,
+            runSpacing: ClosetteSpacing.xs,
+            children: subtypes.map((s) {
+              return ChoiceChip(
+                label: Text(s),
+                selected: _subtype == s,
+                onSelected: (_) {
+                  HapticFeedback.selectionClick();
+                  setState(() => _subtype = s);
+                },
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildColorsAndStylesCard(ClosetteColors colors) {
+    return ClosetteCard(
+      backgroundColor: colors.creamBackground,
+      padding: const EdgeInsets.all(ClosetteSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text('Colors', style: context.textTheme.titleMedium),
+              if (_selectedColors.isNotEmpty) ...[
+                const SizedBox(width: ClosetteSpacing.xs),
+                Text(
+                  '(${_selectedColors.length})',
+                  style: context.textTheme.bodySmall?.copyWith(
+                    color: colors.cobaltBlue,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: ClosetteSpacing.sm),
+          Wrap(
+            spacing: ClosetteSpacing.sm,
+            runSpacing: ClosetteSpacing.xs,
+            children: ClosetteColorTags.all.map((tag) {
+              final selected = _selectedColors.contains(tag.name);
+              return FilterChip(
+                avatar: Container(
+                  width: 14,
+                  height: 14,
+                  decoration: BoxDecoration(
+                    color: tag.swatch,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: colors.softBrown, width: 1),
+                  ),
+                ),
+                label: Text(tag.name),
+                selected: selected,
+                onSelected: (v) {
+                  HapticFeedback.selectionClick();
+                  setState(() {
+                    if (v) {
+                      _selectedColors.add(tag.name);
+                    } else {
+                      _selectedColors.remove(tag.name);
+                    }
+                  });
+                },
+              );
+            }).toList(),
+          ),
+          const Divider(height: ClosetteSpacing.xl),
+          Row(
+            children: [
+              Text('Style Vibes', style: context.textTheme.titleMedium),
+              if (_selectedStyles.isNotEmpty) ...[
+                const SizedBox(width: ClosetteSpacing.xs),
+                Text(
+                  '(${_selectedStyles.length})',
+                  style: context.textTheme.bodySmall?.copyWith(
+                    color: colors.cobaltBlue,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: ClosetteSpacing.sm),
+          Wrap(
+            spacing: ClosetteSpacing.sm,
+            runSpacing: ClosetteSpacing.xs,
+            children: ClosetteStyles.all.map((style) {
+              final selected = _selectedStyles.contains(style);
+              return FilterChip(
+                label: Text(style),
+                selected: selected,
+                onSelected: (v) {
+                  HapticFeedback.selectionClick();
+                  setState(() {
+                    if (v) {
+                      _selectedStyles.add(style);
+                    } else {
+                      _selectedStyles.remove(style);
+                    }
+                  });
+                },
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDetailsCard(ClosetteColors colors) {
+    return ClosetteCard(
+      backgroundColor: colors.creamBackground,
+      padding: const EdgeInsets.all(ClosetteSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Details (optional)', style: context.textTheme.titleMedium),
+          const SizedBox(height: ClosetteSpacing.sm),
+          TextField(
+            controller: _brandController,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(
+              labelText: 'Brand',
+              hintText: 'e.g. Uniqlo, Vintage, Handmade',
+            ),
+          ),
+          const SizedBox(height: ClosetteSpacing.md),
+          TextField(
+            controller: _notesController,
+            maxLines: 3,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(
+              labelText: 'Notes',
+              hintText: 'e.g. Soft knit, pairs nicely with denim',
+            ),
           ),
         ],
       ),
