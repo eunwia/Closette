@@ -175,6 +175,12 @@ void main() {
 
     expect(find.text('Drag or pinch clothes to adjust fit'), findsOneWidget);
     expect(find.text('Mei'), findsOneWidget);
+    expect(find.text('Top Front'), findsOneWidget);
+
+    // Toggle layer order to bring Bottom in front
+    await tester.tap(find.text('Top Front'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bottom Front'), findsOneWidget);
 
     // Open model picker and choose Sora
     await tester.tap(find.text('Mei'));

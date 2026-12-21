@@ -71,8 +71,9 @@ class _ModelTryOnCanvasState extends State<ModelTryOnCanvas> {
   ModelPreset _preset = ModelPreset.ivory;
   String? _customPhotoPath;
 
-  // Canvas zoom
+  // Canvas zoom & garment layer order
   double _canvasZoom = 1.0;
+  bool _bottomOnTop = false;
 
   // Per-garment interactive offset & scale
   Offset _topOffset = Offset.zero;
@@ -94,8 +95,14 @@ class _ModelTryOnCanvasState extends State<ModelTryOnCanvas> {
       _bottomOffset = Offset.zero;
       _bottomScale = 1.0;
       _canvasZoom = 1.0;
+      _bottomOnTop = false;
       _activeLayer = null;
     });
+  }
+
+  void _toggleLayerOrder() {
+    HapticFeedback.selectionClick();
+    setState(() => _bottomOnTop = !_bottomOnTop);
   }
 
   Future<void> _pickCustomModelPhoto() async {
@@ -300,46 +307,77 @@ class _ModelTryOnCanvasState extends State<ModelTryOnCanvas> {
                               ),
                             ),
 
-                          // Bottom garment layer (drawn first so top overlaps waist)
-                          if (widget.bottomItem != null)
-                            _buildDraggableGarment(
-                              item: widget.bottomItem!,
-                              category: ClothingCategory.bottom,
-                              baseTop: height * 0.43,
-                              baseWidth: width * 0.40,
-                              baseHeight: height * 0.36,
-                              offset: _bottomOffset,
-                              scale: _bottomScale,
-                            ),
-
-                          // Top garment layer
-                          if (widget.topItem != null)
-                            _buildDraggableGarment(
-                              item: widget.topItem!,
-                              category: ClothingCategory.top,
-                              baseTop: height * 0.22,
-                              baseWidth: width * 0.42,
-                              baseHeight: height * 0.28,
-                              offset: _topOffset,
-                              scale: _topScale,
-                            ),
+                          // Garment layers ordered by _bottomOnTop
+                          if (_bottomOnTop) ...[
+                            if (widget.topItem != null)
+                              _buildDraggableGarment(
+                                item: widget.topItem!,
+                                category: ClothingCategory.top,
+                                baseTop: height * 0.22,
+                                baseWidth: width * 0.42,
+                                baseHeight: height * 0.28,
+                                offset: _topOffset,
+                                scale: _topScale,
+                              ),
+                            if (widget.bottomItem != null)
+                              _buildDraggableGarment(
+                                item: widget.bottomItem!,
+                                category: ClothingCategory.bottom,
+                                baseTop: height * 0.43,
+                                baseWidth: width * 0.40,
+                                baseHeight: height * 0.36,
+                                offset: _bottomOffset,
+                                scale: _bottomScale,
+                              ),
+                          ] else ...[
+                            if (widget.bottomItem != null)
+                              _buildDraggableGarment(
+                                item: widget.bottomItem!,
+                                category: ClothingCategory.bottom,
+                                baseTop: height * 0.43,
+                                baseWidth: width * 0.40,
+                                baseHeight: height * 0.36,
+                                offset: _bottomOffset,
+                                scale: _bottomScale,
+                              ),
+                            if (widget.topItem != null)
+                              _buildDraggableGarment(
+                                item: widget.topItem!,
+                                category: ClothingCategory.top,
+                                baseTop: height * 0.22,
+                                baseWidth: width * 0.42,
+                                baseHeight: height * 0.28,
+                                offset: _topOffset,
+                                scale: _topScale,
+                              ),
+                          ],
                         ],
                       ),
                     ),
                   ),
                 ),
 
-                // Top-left: Model avatar selector chip
+                // Top-left: Model avatar selector + Layer order toggle
                 Positioned(
                   top: ClosetteSpacing.md,
                   left: ClosetteSpacing.md,
-                  child: _ModelChip(
-                    label: _customPhotoPath != null
-                        ? 'My Photo'
-                        : _preset.label,
-                    swatchColor: _preset.skinColor,
-                    isCustomPhoto: _customPhotoPath != null,
-                    onTap: _openModelPicker,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _ModelChip(
+                        label: _customPhotoPath != null
+                            ? 'My Photo'
+                            : _preset.label,
+                        swatchColor: _preset.skinColor,
+                        isCustomPhoto: _customPhotoPath != null,
+                        onTap: _openModelPicker,
+                      ),
+                      const SizedBox(width: ClosetteSpacing.xs),
+                      _LayerOrderChip(
+                        bottomOnTop: _bottomOnTop,
+                        onTap: _toggleLayerOrder,
+                      ),
+                    ],
                   ),
                 ),
 
@@ -600,6 +638,61 @@ class _ModelChip extends StatelessWidget {
                 color: colors.softBrownMuted,
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LayerOrderChip extends StatelessWidget {
+  const _LayerOrderChip({
+    required this.bottomOnTop,
+    required this.onTap,
+  });
+
+  final bool bottomOnTop;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.closetteColors;
+    return Tooltip(
+      message: bottomOnTop
+          ? 'Bottom is in front (tap to put Top in front)'
+          : 'Top is in front (tap to bring Bottom in front)',
+      child: Material(
+        color: colors.creamBackground.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(ClosetteRadii.pill),
+        elevation: 1,
+        shadowColor: colors.warmShadow,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(ClosetteRadii.pill),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: ClosetteSpacing.sm + 2,
+              vertical: ClosetteSpacing.xs + 3,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.layers_rounded,
+                  size: 15,
+                  color: bottomOnTop ? colors.cobaltBlue : colors.inkBlack,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  bottomOnTop ? 'Bottom Front' : 'Top Front',
+                  style: context.textTheme.bodySmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 11.5,
+                    color: bottomOnTop ? colors.cobaltBlue : colors.inkBlack,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
