@@ -106,6 +106,7 @@ class MonthlyStickerCalendar extends StatelessWidget {
 
           // 7-column sticker grid
           GridView.builder(
+            padding: EdgeInsets.zero,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: rowCount * 7,

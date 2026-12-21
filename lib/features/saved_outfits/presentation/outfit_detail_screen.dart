@@ -172,10 +172,16 @@ class OutfitDetailScreen extends ConsumerWidget {
                     await ref
                         .read(outfitRepositoryProvider)
                         .markAsWorn(outfit.id);
+                    await ref
+                        .read(plannerRepositoryProvider)
+                        .assignOutfitToDate(
+                          date: DateTime.now(),
+                          outfitId: outfit.id,
+                        );
                     if (!context.mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
-                        content: Text('Logged! Looking great today.'),
+                        content: Text('Logged! Added to today\'s calendar.'),
                       ),
                     );
                   },
