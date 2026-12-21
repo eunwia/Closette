@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -26,6 +27,9 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen>
   String _searchQuery = '';
   bool _favoritesOnly = false;
   String? _selectedStyle;
+  final Set<String> _selectedIds = {};
+
+  bool get _isSelecting => _selectedIds.isNotEmpty;
 
   @override
   void initState() {
@@ -110,58 +114,63 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen>
     }
   }
 
-  void _showItemActions(ClothingItemModel item) {
-    showModalBottomSheet<void>(
+  void _enterSelection(ClothingItemModel item) {
+    HapticFeedback.mediumImpact();
+    setState(() => _selectedIds.add(item.id));
+  }
+
+  void _toggleSelection(ClothingItemModel item) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      if (_selectedIds.contains(item.id)) {
+        _selectedIds.remove(item.id);
+      } else {
+        _selectedIds.add(item.id);
+      }
+    });
+  }
+
+  void _exitSelection() {
+    setState(() => _selectedIds.clear());
+  }
+
+  Future<void> _confirmBulkDelete() async {
+    final count = _selectedIds.length;
+    if (count == 0) return;
+
+    final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: ClosetteSpacing.md),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(Icons.edit_rounded),
-                title: const Text('Edit details'),
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  context.push('/closet/edit/${item.id}');
-                },
-              ),
-              ListTile(
-                leading: Icon(
-                  item.isFavorite
-                      ? Icons.favorite_border_rounded
-                      : Icons.favorite_rounded,
-                  color: context.closetteColors.cherryRed,
-                ),
-                title: Text(
-                  item.isFavorite
-                      ? 'Remove from favorites'
-                      : 'Add to favorites',
-                ),
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  ref
-                      .read(closetRepositoryProvider)
-                      .toggleFavorite(item.id, !item.isFavorite);
-                },
-              ),
-              ListTile(
-                leading: Icon(
-                  Icons.delete_outline_rounded,
-                  color: context.closetteColors.cherryRed,
-                ),
-                title: const Text('Delete item'),
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  _confirmDelete(item);
-                },
-              ),
-            ],
-          ),
+      builder: (ctx) => AlertDialog(
+        title: Text('Delete $count ${count == 1 ? 'Piece' : 'Pieces'}?'),
+        content: Text(
+          'Delete $count selected ${count == 1 ? 'item' : 'items'}? Any saved outfits using them will also be removed.',
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
       ),
     );
+
+    if (confirmed == true && mounted) {
+      final idsToDelete = _selectedIds.toList();
+      await ref.read(closetRepositoryProvider).deleteItems(idsToDelete);
+      if (!mounted) return;
+      setState(() => _selectedIds.clear());
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Removed $count ${count == 1 ? 'piece' : 'pieces'} from closet',
+          ),
+        ),
+      );
+    }
   }
 
   @override
@@ -169,9 +178,42 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen>
     final colors = context.closetteColors;
     final itemsAsync = ref.watch(clothingItemsStreamProvider);
 
+    final allItems = itemsAsync.value ?? const <ClothingItemModel>[];
+    final filteredForBar = _applyFilters(allItems);
+    final allFilteredSelected = filteredForBar.isNotEmpty &&
+        filteredForBar.every((i) => _selectedIds.contains(i.id));
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Closet'),
+        leading: _isSelecting
+            ? IconButton(
+                onPressed: _exitSelection,
+                icon: const Icon(Icons.close_rounded),
+                tooltip: 'Cancel selection',
+              )
+            : null,
+        title: Text(
+          _isSelecting ? '${_selectedIds.length} selected' : 'Closet',
+        ),
+        actions: [
+          if (_isSelecting && filteredForBar.isNotEmpty)
+            TextButton(
+              onPressed: () {
+                setState(() {
+                  if (allFilteredSelected) {
+                    for (final item in filteredForBar) {
+                      _selectedIds.remove(item.id);
+                    }
+                  } else {
+                    for (final item in filteredForBar) {
+                      _selectedIds.add(item.id);
+                    }
+                  }
+                });
+              },
+              child: Text(allFilteredSelected ? 'Deselect All' : 'Select All'),
+            ),
+        ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(48),
           child: Padding(
@@ -206,18 +248,31 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen>
       ),
       floatingActionButton: Padding(
         padding: const EdgeInsets.only(bottom: 84),
-        child: FloatingActionButton.extended(
-          heroTag: 'closet_add_fab',
-          onPressed: () => context.push(ClosetteRoutes.addItem),
-          backgroundColor: colors.inkBlack,
-          foregroundColor: colors.creamBackground,
-          elevation: 2,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(ClosetteRadii.pill),
-          ),
-          icon: const Icon(Icons.add_rounded),
-          label: const Text('Add Piece'),
-        ),
+        child: _isSelecting
+            ? FloatingActionButton.extended(
+                heroTag: 'closet_bulk_delete_fab',
+                onPressed: _confirmBulkDelete,
+                backgroundColor: colors.cherryRed,
+                foregroundColor: colors.creamBackground,
+                elevation: 2,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(ClosetteRadii.pill),
+                ),
+                icon: const Icon(Icons.delete_rounded),
+                label: Text('Delete (${_selectedIds.length})'),
+              )
+            : FloatingActionButton.extended(
+                heroTag: 'closet_add_fab',
+                onPressed: () => context.push(ClosetteRoutes.addItem),
+                backgroundColor: colors.inkBlack,
+                foregroundColor: colors.creamBackground,
+                elevation: 2,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(ClosetteRadii.pill),
+                ),
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('Add Piece'),
+              ),
       ),
       body: Column(
         children: [
@@ -339,10 +394,26 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen>
                   itemCount: filtered.length,
                   itemBuilder: (context, index) {
                     final item = filtered[index];
+                    final isSelected = _selectedIds.contains(item.id);
                     return _ClosetGridCard(
                       item: item,
-                      onTap: () => context.push('/closet/edit/${item.id}'),
-                      onLongPress: () => _showItemActions(item),
+                      isSelecting: _isSelecting,
+                      isSelected: isSelected,
+                      onTap: () {
+                        if (_isSelecting) {
+                          _toggleSelection(item);
+                        } else {
+                          context.push('/closet/edit/${item.id}');
+                        }
+                      },
+                      onLongPress: () {
+                        if (_isSelecting) {
+                          _toggleSelection(item);
+                        } else {
+                          _enterSelection(item);
+                        }
+                      },
+                      onDelete: () => _confirmDelete(item),
                       onToggleFavorite: () => ref
                           .read(closetRepositoryProvider)
                           .toggleFavorite(item.id, !item.isFavorite),
@@ -364,121 +435,190 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen>
 class _ClosetGridCard extends StatelessWidget {
   const _ClosetGridCard({
     required this.item,
+    required this.isSelecting,
+    required this.isSelected,
     required this.onTap,
     required this.onLongPress,
+    required this.onDelete,
     required this.onToggleFavorite,
   });
 
   final ClothingItemModel item;
+  final bool isSelecting;
+  final bool isSelected;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
+  final VoidCallback onDelete;
   final VoidCallback onToggleFavorite;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.closetteColors;
 
-    return ClosetteCard(
-      padding: const EdgeInsets.all(ClosetteSpacing.sm),
-      onTap: onTap,
-      onLongPress: onLongPress,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                ClosetteImage(
-                  imagePath: item.imagePath,
-                  borderRadius: ClosetteRadii.md,
-                ),
-                Positioned(
-                  top: 4,
-                  right: 4,
-                  child: Material(
-                    color: colors.cardCream.withValues(alpha: 0.9),
-                    shape: const CircleBorder(),
-                    child: InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: onToggleFavorite,
-                      child: SizedBox(
-                        width: 48,
-                        height: 48,
-                        child: Icon(
-                          item.isFavorite
-                              ? Icons.favorite_rounded
-                              : Icons.favorite_border_rounded,
-                          size: 20,
-                          color: item.isFavorite
-                              ? colors.cherryRed
-                              : colors.softBrown,
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(ClosetteRadii.lg),
+        border: isSelected
+            ? Border.all(color: colors.cobaltBlue, width: 2.5)
+            : null,
+      ),
+      child: ClosetteCard(
+        padding: const EdgeInsets.all(ClosetteSpacing.sm),
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ClosetteImage(
+                    imagePath: item.imagePath,
+                    borderRadius: ClosetteRadii.md,
+                  ),
+                  if (isSelecting)
+                    Positioned(
+                      top: 6,
+                      right: 6,
+                      child: Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? colors.cobaltBlue
+                              : colors.creamBackground.withValues(alpha: 0.9),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: isSelected
+                                ? colors.cobaltBlue
+                                : colors.softBrownMuted,
+                            width: 1.5,
+                          ),
+                        ),
+                        child: isSelected
+                            ? Icon(
+                                Icons.check_rounded,
+                                size: 18,
+                                color: colors.creamBackground,
+                              )
+                            : null,
+                      ),
+                    )
+                  else ...[
+                    Positioned(
+                      top: 4,
+                      left: 4,
+                      child: Semantics(
+                        button: true,
+                        label: 'Delete ${item.subtype}',
+                        child: Material(
+                          color: colors.cardCream.withValues(alpha: 0.9),
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: onDelete,
+                            child: SizedBox(
+                              width: 40,
+                              height: 40,
+                              child: Icon(
+                                Icons.delete_outline_rounded,
+                                size: 19,
+                                color: colors.cherryRed,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: 4,
+                      right: 4,
+                      child: Material(
+                        color: colors.cardCream.withValues(alpha: 0.9),
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: onToggleFavorite,
+                          child: SizedBox(
+                            width: 40,
+                            height: 40,
+                            child: Icon(
+                              item.isFavorite
+                                  ? Icons.favorite_rounded
+                                  : Icons.favorite_border_rounded,
+                              size: 19,
+                              color: item.isFavorite
+                                  ? colors.cherryRed
+                                  : colors.softBrown,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                  Positioned(
+                    left: 6,
+                    bottom: 6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: ClosetteSpacing.sm,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.creamBackground.withValues(alpha: 0.92),
+                        borderRadius: BorderRadius.circular(ClosetteRadii.pill),
+                      ),
+                      child: Text(
+                        item.category.label,
+                        style: context.textTheme.bodySmall?.copyWith(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: colors.inkBlack,
                         ),
                       ),
                     ),
                   ),
-                ),
-                Positioned(
-                  left: 6,
-                  bottom: 6,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: ClosetteSpacing.sm,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: colors.creamBackground.withValues(alpha: 0.92),
-                      borderRadius: BorderRadius.circular(ClosetteRadii.pill),
-                    ),
-                    child: Text(
-                      item.category.label,
-                      style: context.textTheme.bodySmall?.copyWith(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: colors.inkBlack,
+                ],
+              ),
+            ),
+            const SizedBox(height: ClosetteSpacing.sm),
+            Text(
+              item.subtype,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.textTheme.titleSmall,
+            ),
+            const SizedBox(height: 2),
+            Row(
+              children: [
+                ...item.colorTags.take(3).map(
+                      (c) => Container(
+                        width: 11,
+                        height: 11,
+                        margin: const EdgeInsets.only(right: 4),
+                        decoration: BoxDecoration(
+                          color: ClosetteColorTags.swatchFor(c),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: colors.softBrown, width: 0.9),
+                        ),
                       ),
                     ),
+                Expanded(
+                  child: Text(
+                    item.brand ??
+                        (item.styleTags.isNotEmpty
+                            ? item.styleTags.first
+                            : ''),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.textTheme.bodySmall,
                   ),
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: ClosetteSpacing.sm),
-          Text(
-            item.subtype,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: context.textTheme.titleSmall,
-          ),
-          const SizedBox(height: 2),
-          Row(
-            children: [
-              ...item.colorTags.take(3).map(
-                    (c) => Container(
-                      width: 11,
-                      height: 11,
-                      margin: const EdgeInsets.only(right: 4),
-                      decoration: BoxDecoration(
-                        color: ClosetteColorTags.swatchFor(c),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: colors.softBrown, width: 0.9),
-                      ),
-                    ),
-                  ),
-              Expanded(
-                child: Text(
-                  item.brand ??
-                      (item.styleTags.isNotEmpty
-                          ? item.styleTags.first
-                          : ''),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.textTheme.bodySmall,
-                ),
-              ),
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

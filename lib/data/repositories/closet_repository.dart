@@ -125,4 +125,40 @@ class ClosetRepository {
       await ImageHelper.deleteImageFile(existing.imagePath);
     }
   }
+
+  /// Deletes multiple clothing items and any saved/planned outfits referencing them.
+  Future<void> deleteItems(
+    Iterable<String> ids, {
+    bool deleteFiles = true,
+  }) async {
+    final idList = ids.toSet().toList();
+    if (idList.isEmpty) return;
+
+    final existingItems = await (_db.select(_db.clothingItems)
+          ..where((t) => t.id.isIn(idList)))
+        .get();
+
+    await _db.transaction(() async {
+      final affectedOutfits = await (_db.select(_db.savedOutfits)
+            ..where((o) => o.topId.isIn(idList) | o.bottomId.isIn(idList)))
+          .get();
+      final affectedOutfitIds = affectedOutfits.map((o) => o.id).toList();
+      if (affectedOutfitIds.isNotEmpty) {
+        await (_db.delete(_db.plannedOutfits)
+              ..where((p) => p.outfitId.isIn(affectedOutfitIds)))
+            .go();
+        await (_db.delete(_db.savedOutfits)
+              ..where((o) => o.id.isIn(affectedOutfitIds)))
+            .go();
+      }
+      await (_db.delete(_db.clothingItems)..where((t) => t.id.isIn(idList)))
+          .go();
+    });
+
+    if (deleteFiles) {
+      for (final item in existingItems) {
+        await ImageHelper.deleteImageFile(item.imagePath);
+      }
+    }
+  }
 }
