@@ -94,18 +94,19 @@ void main() {
     expect(find.text('Cozy Coffee Run'), findsWidgets);
     expect(logFinder, findsOneWidget);
 
-    // Scroll back up and switch to Week view and back to Month view
+    // Scroll back up and toggle Minimize / Maximize
     await tester.scrollUntilVisible(
-      find.text('Week'),
+      find.text('Minimize'),
       -300,
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Week'));
+    await tester.tap(find.text('Minimize'));
     await tester.pumpAndSettle();
     expect(find.text(DateFormat.yMMMM().format(today)), findsNothing);
+    expect(find.text('Maximize'), findsOneWidget);
 
-    await tester.tap(find.text('Month'));
+    await tester.tap(find.text('Maximize'));
     await tester.pumpAndSettle();
     expect(find.text(DateFormat.yMMMM().format(today)), findsOneWidget);
   });

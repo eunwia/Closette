@@ -146,6 +146,7 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
   ) async {
     final saved = await showModalBottomSheet<bool>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       builder: (_) => _SaveOutfitSheet(
         initialName: '${top.subtype} & ${bottom.subtype}',
@@ -676,65 +677,68 @@ class _SaveOutfitSheetState extends State<_SaveOutfitSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        ClosetteSpacing.xl,
-        ClosetteSpacing.xl,
-        ClosetteSpacing.xl,
-        ClosetteSpacing.xl + MediaQuery.of(context).viewInsets.bottom,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Save This Outfit',
-              style: context.textTheme.headlineSmall,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: ClosetteSpacing.md),
-            TextField(
-              controller: _nameController,
-              textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(
-                labelText: 'Outfit Name',
-                hintText: 'e.g. Cozy Coffee Run',
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          ClosetteSpacing.xl,
+          ClosetteSpacing.xl,
+          ClosetteSpacing.xl,
+          ClosetteSpacing.xl + MediaQuery.of(context).viewInsets.bottom,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Save This Outfit',
+                style: context.textTheme.headlineSmall,
+                textAlign: TextAlign.center,
               ),
-            ),
-            const SizedBox(height: ClosetteSpacing.lg),
-            Text(
-              'Occasion',
-              style: context.textTheme.titleMedium,
-            ),
-            const SizedBox(height: ClosetteSpacing.sm),
-            Wrap(
-              spacing: ClosetteSpacing.sm,
-              runSpacing: ClosetteSpacing.xs,
-              children: ClosetteOccasions.all.map((occ) {
-                return ChoiceChip(
-                  label: Text(occ),
-                  selected: _selectedOccasion == occ,
-                  onSelected: (_) => setState(() => _selectedOccasion = occ),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: ClosetteSpacing.xl),
-            ElevatedButton.icon(
-              onPressed: _saving
-                  ? null
-                  : () async {
-                      setState(() => _saving = true);
-                      await widget.onSave(
-                        _nameController.text,
-                        _selectedOccasion,
-                      );
-                      if (context.mounted) Navigator.of(context).pop(true);
-                    },
-              icon: const Icon(Icons.favorite_rounded),
-              label: const Text('Save Outfit'),
-            ),
-          ],
+              const SizedBox(height: ClosetteSpacing.md),
+              TextField(
+                controller: _nameController,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  labelText: 'Outfit Name',
+                  hintText: 'e.g. Cozy Coffee Run',
+                ),
+              ),
+              const SizedBox(height: ClosetteSpacing.lg),
+              Text(
+                'Occasion',
+                style: context.textTheme.titleMedium,
+              ),
+              const SizedBox(height: ClosetteSpacing.sm),
+              Wrap(
+                spacing: ClosetteSpacing.sm,
+                runSpacing: ClosetteSpacing.xs,
+                children: ClosetteOccasions.all.map((occ) {
+                  return ChoiceChip(
+                    label: Text(occ),
+                    selected: _selectedOccasion == occ,
+                    onSelected: (_) => setState(() => _selectedOccasion = occ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: ClosetteSpacing.xl),
+              ElevatedButton.icon(
+                onPressed: _saving
+                    ? null
+                    : () async {
+                        setState(() => _saving = true);
+                        await widget.onSave(
+                          _nameController.text,
+                          _selectedOccasion,
+                        );
+                        if (context.mounted) Navigator.of(context).pop(true);
+                      },
+                icon: const Icon(Icons.favorite_rounded),
+                label: const Text('Save Outfit'),
+              ),
+            ],
+          ),
         ),
       ),
     );

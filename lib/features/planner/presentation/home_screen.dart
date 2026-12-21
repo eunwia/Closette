@@ -58,6 +58,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       builder: (ctx) => SafeArea(
         child: Padding(
@@ -245,7 +246,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ).animate().fadeIn(duration: 220.ms),
             const SizedBox(height: ClosetteSpacing.lg),
 
-            // Week / Month calendar toggle + Sticker Calendar
+            // Calendar header + Minimize / Maximize button
             Row(
               children: [
                 Text(
@@ -253,9 +254,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   style: context.textTheme.titleMedium,
                 ),
                 const Spacer(),
-                _CalendarViewToggle(
-                  showMonthView: _showMonthView,
-                  onChanged: (v) => setState(() => _showMonthView = v),
+                _CalendarExpandButton(
+                  isMaximized: _showMonthView,
+                  onPressed: () =>
+                      setState(() => _showMonthView = !_showMonthView),
                 ),
               ],
             ),
@@ -752,68 +754,53 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 }
 
-class _CalendarViewToggle extends StatelessWidget {
-  const _CalendarViewToggle({
-    required this.showMonthView,
-    required this.onChanged,
+class _CalendarExpandButton extends StatelessWidget {
+  const _CalendarExpandButton({
+    required this.isMaximized,
+    required this.onPressed,
   });
 
-  final bool showMonthView;
-  final ValueChanged<bool> onChanged;
+  final bool isMaximized;
+  final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.closetteColors;
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
+    return Tooltip(
+      message: isMaximized ? 'Minimize calendar' : 'Maximize calendar',
+      child: Material(
         color: colors.creamBackground,
         borderRadius: BorderRadius.circular(ClosetteRadii.pill),
-        border: Border.all(color: colors.hairline),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _buildChip(
-            context: context,
-            label: 'Month',
-            selected: showMonthView,
-            onTap: () => onChanged(true),
-          ),
-          _buildChip(
-            context: context,
-            label: 'Week',
-            selected: !showMonthView,
-            onTap: () => onChanged(false),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildChip({
-    required BuildContext context,
-    required String label,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    final colors = context.closetteColors;
-    return InkWell(
-      borderRadius: BorderRadius.circular(ClosetteRadii.pill),
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-          color: selected ? colors.inkBlack : Colors.transparent,
+        child: InkWell(
           borderRadius: BorderRadius.circular(ClosetteRadii.pill),
-        ),
-        child: Text(
-          label,
-          style: context.textTheme.bodySmall?.copyWith(
-            fontWeight: FontWeight.w700,
-            fontSize: 11,
-            color: selected ? colors.creamBackground : colors.softBrownMuted,
+          onTap: onPressed,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(ClosetteRadii.pill),
+              border: Border.all(color: colors.hairline),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  isMaximized
+                      ? Icons.unfold_less_rounded
+                      : Icons.unfold_more_rounded,
+                  size: 16,
+                  color: colors.inkBlack,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  isMaximized ? 'Minimize' : 'Maximize',
+                  style: context.textTheme.bodySmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 11,
+                    color: colors.inkBlack,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

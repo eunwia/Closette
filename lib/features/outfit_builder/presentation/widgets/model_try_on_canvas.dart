@@ -125,6 +125,7 @@ class _ModelTryOnCanvasState extends State<ModelTryOnCanvas> {
   void _openModelPicker() {
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       builder: (ctx) {
         final colors = ctx.closetteColors;
         return SafeArea(
