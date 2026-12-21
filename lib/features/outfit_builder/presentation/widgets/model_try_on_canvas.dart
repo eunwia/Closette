@@ -497,85 +497,93 @@ class _ModelTryOnCanvasState extends State<ModelTryOnCanvas> {
     required double scale,
   }) {
     final isTop = category == ClothingCategory.top;
-    final isSelected = _activeLayer == category;
+    final isLocked = isTop ? widget.topLocked : widget.bottomLocked;
+    final isSelected = !isLocked && _activeLayer == category;
     final colors = context.closetteColors;
     final file = File(item.imagePath);
     final hasFile = item.imagePath.isNotEmpty && file.existsSync();
 
     return Positioned(
       top: baseTop + offset.dy,
-      child: Transform.translate(
-        offset: Offset(offset.dx, 0),
-        child: Transform.scale(
-          scale: scale,
-          child: GestureDetector(
-            onTap: () {
-              HapticFeedback.selectionClick();
-              setState(() {
-                _activeLayer = isSelected ? null : category;
-              });
-            },
-            onScaleStart: (details) {
-              setState(() => _activeLayer = category);
-              _baseScale = isTop ? _topScale : _bottomScale;
-              _startOffset = isTop ? _topOffset : _bottomOffset;
-              _baseFocal = details.focalPoint;
-            },
-            onScaleUpdate: (details) {
-              final delta = details.focalPoint - _baseFocal;
-              final nextScale = (_baseScale * details.scale).clamp(0.55, 1.85);
-              setState(() {
-                if (isTop) {
-                  _topOffset = _startOffset + delta;
-                  _topScale = nextScale;
-                } else {
-                  _bottomOffset = _startOffset + delta;
-                  _bottomScale = nextScale;
-                }
-              });
-            },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              width: baseWidth,
-              height: baseHeight,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(ClosetteRadii.md),
-                border: isSelected
-                    ? Border.all(
-                        color: colors.cobaltBlue,
-                        width: 1.5,
+      child: IgnorePointer(
+        ignoring: isLocked,
+        child: Transform.translate(
+          offset: Offset(offset.dx, 0),
+          child: Transform.scale(
+            scale: scale,
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTap: () {
+                if (isLocked) return;
+                HapticFeedback.selectionClick();
+                setState(() {
+                  _activeLayer = isSelected ? null : category;
+                });
+              },
+              onScaleStart: (details) {
+                if (isLocked) return;
+                setState(() => _activeLayer = category);
+                _baseScale = isTop ? _topScale : _bottomScale;
+                _startOffset = isTop ? _topOffset : _bottomOffset;
+                _baseFocal = details.focalPoint;
+              },
+              onScaleUpdate: (details) {
+                if (isLocked) return;
+                final delta = (details.focalPoint - _baseFocal) / _canvasZoom;
+                final nextScale = (_baseScale * details.scale).clamp(0.55, 1.85);
+                setState(() {
+                  if (isTop) {
+                    _topOffset = _startOffset + delta;
+                    _topScale = nextScale;
+                  } else {
+                    _bottomOffset = _startOffset + delta;
+                    _bottomScale = nextScale;
+                  }
+                });
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                width: baseWidth,
+                height: baseHeight,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(ClosetteRadii.md),
+                  border: isSelected
+                      ? Border.all(
+                          color: colors.cobaltBlue,
+                          width: 1.5,
+                        )
+                      : null,
+                ),
+                child: hasFile
+                    ? Image.file(
+                        file,
+                        fit: BoxFit.contain,
                       )
-                    : null,
-              ),
-              child: hasFile
-                  ? Image.file(
-                      file,
-                      fit: BoxFit.contain,
-                    )
-                  : Center(
-                      child: Container(
-                        padding: const EdgeInsets.all(ClosetteSpacing.md),
-                        decoration: BoxDecoration(
-                          color: colors.creamBackground.withValues(alpha: 0.9),
-                          borderRadius:
-                              BorderRadius.circular(ClosetteRadii.md),
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.checkroom_rounded,
-                              color: colors.softBrownMuted,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              item.subtype,
-                              style: context.textTheme.bodySmall,
-                            ),
-                          ],
+                    : Center(
+                        child: Container(
+                          padding: const EdgeInsets.all(ClosetteSpacing.md),
+                          decoration: BoxDecoration(
+                            color: colors.creamBackground.withValues(alpha: 0.9),
+                            borderRadius:
+                                BorderRadius.circular(ClosetteRadii.md),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.checkroom_rounded,
+                                color: colors.softBrownMuted,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                item.subtype,
+                                style: context.textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
+              ),
             ),
           ),
         ),
