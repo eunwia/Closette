@@ -92,15 +92,33 @@ class OutfitRepository {
     );
   }
 
-  Future<void> markAsWorn(String id) async {
+  /// Logs the outfit as worn for [date] (defaults to today).
+  /// Returns `false` without incrementing [wornCount] if it was already
+  /// logged on the same calendar day.
+  Future<bool> markAsWorn(String id, {DateTime? date}) async {
     final existing = await getOutfitById(id);
-    if (existing == null) return;
+    if (existing == null) return false;
+
+    final now = date ?? DateTime.now();
+    if (isWornOnDate(existing.lastWornAt, now)) {
+      return false;
+    }
+
     await (_db.update(_db.savedOutfits)..where((t) => t.id.equals(id))).write(
       SavedOutfitsCompanion(
         wornCount: Value(existing.wornCount + 1),
-        lastWornAt: Value(DateTime.now()),
+        lastWornAt: Value(now),
       ),
     );
+    return true;
+  }
+
+  /// Returns true when [lastWornAt] falls on the same calendar day as [date].
+  static bool isWornOnDate(DateTime? lastWornAt, DateTime date) {
+    if (lastWornAt == null) return false;
+    return lastWornAt.year == date.year &&
+        lastWornAt.month == date.month &&
+        lastWornAt.day == date.day;
   }
 
   Future<void> deleteOutfit(String id) async {

@@ -8,6 +8,7 @@ import '../../../core/router.dart';
 import '../../../core/theme.dart';
 import '../../../data/models/saved_outfit_model.dart';
 import '../../../data/providers/database_providers.dart';
+import '../../../data/repositories/outfit_repository.dart';
 import '../../../shared/widgets/closette_card.dart';
 import '../../../shared/widgets/closette_image.dart';
 import '../../../shared/widgets/rename_outfit_dialog.dart';
@@ -167,26 +168,44 @@ class OutfitDetailScreen extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: ClosetteSpacing.xl),
-                ElevatedButton.icon(
-                  onPressed: () async {
-                    await ref
-                        .read(outfitRepositoryProvider)
-                        .markAsWorn(outfit.id);
-                    await ref
-                        .read(plannerRepositoryProvider)
-                        .assignOutfitToDate(
-                          date: DateTime.now(),
-                          outfitId: outfit.id,
-                        );
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Logged! Added to today\'s calendar.'),
+                Builder(
+                  builder: (context) {
+                    final alreadyWornToday = OutfitRepository.isWornOnDate(
+                      outfit.lastWornAt,
+                      DateTime.now(),
+                    );
+                    return ElevatedButton.icon(
+                      onPressed: alreadyWornToday
+                          ? null
+                          : () async {
+                              final logged = await ref
+                                  .read(outfitRepositoryProvider)
+                                  .markAsWorn(outfit.id);
+                              await ref
+                                  .read(plannerRepositoryProvider)
+                                  .assignOutfitToDate(
+                                    date: DateTime.now(),
+                                    outfitId: outfit.id,
+                                  );
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    logged
+                                        ? 'Logged! Added to today\'s calendar.'
+                                        : 'Already marked as worn today.',
+                                  ),
+                                ),
+                              );
+                            },
+                      icon: const Icon(Icons.check_circle_rounded),
+                      label: Text(
+                        alreadyWornToday
+                            ? 'Already Worn Today'
+                            : 'Mark as Worn Today',
                       ),
                     );
                   },
-                  icon: const Icon(Icons.check_circle_rounded),
-                  label: const Text('Mark as Worn Today'),
                 ),
                 const SizedBox(height: ClosetteSpacing.md),
                 OutlinedButton.icon(

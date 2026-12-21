@@ -10,6 +10,7 @@ import '../../../data/models/clothing_item_model.dart';
 import '../../../data/models/planned_outfit_model.dart';
 import '../../../data/models/saved_outfit_model.dart';
 import '../../../data/providers/database_providers.dart';
+import '../../../data/repositories/outfit_repository.dart';
 import '../../../shared/widgets/closette_card.dart';
 import '../../../shared/widgets/closette_image.dart';
 import '../../../shared/widgets/mascot_illustration.dart';
@@ -595,34 +596,57 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ],
             ),
             const SizedBox(height: ClosetteSpacing.lg),
-            Row(
-              children: [
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: () async {
-                      await ref
-                          .read(outfitRepositoryProvider)
-                          .markAsWorn(planned.outfit.id);
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Logged as worn today!')),
-                      );
-                    },
-                    child: const Text('Mark worn'),
-                  ),
-                ),
-                const SizedBox(width: ClosetteSpacing.sm),
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => _pickOutfitForDate(
-                      date,
-                      allOutfits,
-                      planned.outfit.id,
+            Builder(
+              builder: (context) {
+                final alreadyWornToday = OutfitRepository.isWornOnDate(
+                  planned.outfit.lastWornAt,
+                  DateTime.now(),
+                );
+                return Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: alreadyWornToday
+                            ? null
+                            : () async {
+                                final logged = await ref
+                                    .read(outfitRepositoryProvider)
+                                    .markAsWorn(planned.outfit.id);
+                                if (!context.mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      logged
+                                          ? 'Logged as worn today!'
+                                          : 'Already marked as worn today.',
+                                    ),
+                                  ),
+                                );
+                              },
+                        icon: Icon(
+                          alreadyWornToday
+                              ? Icons.check_circle_rounded
+                              : Icons.check_rounded,
+                        ),
+                        label: Text(
+                          alreadyWornToday ? 'Worn today' : 'Mark worn',
+                        ),
+                      ),
                     ),
-                    child: const Text('Change'),
-                  ),
-                ),
-              ],
+                    const SizedBox(width: ClosetteSpacing.sm),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => _pickOutfitForDate(
+                          date,
+                          allOutfits,
+                          planned.outfit.id,
+                        ),
+                        child: const Text('Change'),
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ],
         ],

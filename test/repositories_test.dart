@@ -75,10 +75,28 @@ void main() {
       );
 
       expect(outfit.wornCount, 0);
-      await outfitRepo.markAsWorn(outfit.id);
+      final day1 = DateTime(2026, 12, 21, 9, 0);
+      final firstLog = await outfitRepo.markAsWorn(outfit.id, date: day1);
+      expect(firstLog, isTrue);
+
+      // Calling markAsWorn again on the same day should be ignored.
+      final duplicateLog = await outfitRepo.markAsWorn(
+        outfit.id,
+        date: DateTime(2026, 12, 21, 20, 0),
+      );
+      expect(duplicateLog, isFalse);
+
       final wornOutfit = await outfitRepo.getOutfitById(outfit.id);
       expect(wornOutfit?.wornCount, 1);
       expect(wornOutfit?.lastWornAt, isNotNull);
+
+      // Calling markAsWorn on a subsequent day increments wornCount.
+      final nextDayLog = await outfitRepo.markAsWorn(
+        outfit.id,
+        date: DateTime(2026, 12, 22, 9, 0),
+      );
+      expect(nextDayLog, isTrue);
+      expect((await outfitRepo.getOutfitById(outfit.id))?.wornCount, 2);
 
       await outfitRepo.renameOutfit(outfit.id, 'Morning Matcha');
       final renamed = await outfitRepo.getOutfitById(outfit.id);
