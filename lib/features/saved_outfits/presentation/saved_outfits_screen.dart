@@ -216,6 +216,7 @@ class _OutfitGridCard extends StatelessWidget {
       onLongPress: () {
         showModalBottomSheet<void>(
           context: context,
+          useRootNavigator: true,
           builder: (ctx) => SafeArea(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -248,51 +249,77 @@ class _OutfitGridCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            child: Stack(
-              children: [
-                Column(
-                  children: [
-                    Expanded(
-                      child: ClosetteImage(
-                        imagePath: entry.top?.imagePath,
-                        borderRadius: ClosetteRadii.sm,
-                      ),
-                    ),
-                    const SizedBox(height: ClosetteSpacing.xs),
-                    Expanded(
-                      child: ClosetteImage(
-                        imagePath: entry.bottom?.imagePath,
-                        borderRadius: ClosetteRadii.sm,
-                      ),
-                    ),
+            child: Container(
+              padding: const EdgeInsets.all(ClosetteSpacing.sm),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    colors.creamBackground,
+                    colors.cardCream,
                   ],
                 ),
-                Positioned(
-                  top: 2,
-                  right: 2,
-                  child: Material(
-                    color: colors.cardCream.withValues(alpha: 0.9),
-                    shape: const CircleBorder(),
-                    child: InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: onToggleFavorite,
-                      child: SizedBox(
-                        width: 48,
-                        height: 48,
-                        child: Icon(
-                          outfit.isFavorite
-                              ? Icons.favorite_rounded
-                              : Icons.favorite_border_rounded,
-                          size: 20,
-                          color: outfit.isFavorite
-                              ? colors.cherryRed
-                              : colors.softBrown,
+                borderRadius: BorderRadius.circular(ClosetteRadii.md),
+                border: Border.all(color: colors.hairline),
+              ),
+              child: Stack(
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        flex: 48,
+                        child: Center(
+                          child: ClosetteImage(
+                            imagePath: entry.top?.imagePath,
+                            fit: BoxFit.contain,
+                            borderRadius: ClosetteRadii.sm,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Expanded(
+                        flex: 52,
+                        child: Center(
+                          child: ClosetteImage(
+                            imagePath: entry.bottom?.imagePath,
+                            fit: BoxFit.contain,
+                            borderRadius: ClosetteRadii.sm,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Positioned(
+                    top: 0,
+                    right: 0,
+                    child: Material(
+                      color: colors.creamBackground.withValues(alpha: 0.92),
+                      shape: const CircleBorder(),
+                      elevation: 1,
+                      shadowColor: colors.warmShadow,
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: onToggleFavorite,
+                        child: SizedBox(
+                          width: 34,
+                          height: 34,
+                          child: Icon(
+                            outfit.isFavorite
+                                ? Icons.favorite_rounded
+                                : Icons.favorite_border_rounded,
+                            size: 18,
+                            color: outfit.isFavorite
+                                ? colors.cherryRed
+                                : colors.softBrownMuted,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           const SizedBox(height: ClosetteSpacing.sm),
@@ -300,35 +327,72 @@ class _OutfitGridCard extends StatelessWidget {
             outfit.name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: context.textTheme.titleSmall,
+            style: context.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
           ),
-          const SizedBox(height: 2),
+          if (entry.top != null || entry.bottom != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              [
+                if (entry.top != null) entry.top!.subtype,
+                if (entry.bottom != null) entry.bottom!.subtype,
+              ].join(' · '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.textTheme.bodySmall?.copyWith(
+                color: colors.softBrownMuted,
+                fontSize: 11,
+              ),
+            ),
+          ],
+          const SizedBox(height: ClosetteSpacing.xs + 2),
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: ClosetteSpacing.sm,
-                  vertical: 2,
-                ),
-                decoration: BoxDecoration(
-                  color: colors.powderBlue.withValues(alpha: 0.55),
-                  borderRadius: BorderRadius.circular(ClosetteRadii.pill),
-                ),
-                child: Text(
-                  outfit.occasion,
-                  style: context.textTheme.bodySmall?.copyWith(
-                    color: colors.deepBlue,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 11,
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: ClosetteSpacing.sm,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.powderBlue.withValues(alpha: 0.4),
+                    borderRadius: BorderRadius.circular(ClosetteRadii.pill),
+                  ),
+                  child: Text(
+                    outfit.occasion,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.textTheme.bodySmall?.copyWith(
+                      color: colors.deepBlue,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 10.5,
+                    ),
                   ),
                 ),
               ),
-              const Spacer(),
-              if (outfit.wornCount > 0)
-                Text(
-                  '${outfit.wornCount}x',
-                  style: context.textTheme.bodySmall,
+              if (outfit.wornCount > 0) ...[
+                const SizedBox(width: ClosetteSpacing.xs),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.creamBackground,
+                    borderRadius: BorderRadius.circular(ClosetteRadii.pill),
+                    border: Border.all(color: colors.hairline),
+                  ),
+                  child: Text(
+                    '${outfit.wornCount}x',
+                    style: context.textTheme.bodySmall?.copyWith(
+                      color: colors.inkBlack,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 10.5,
+                    ),
+                  ),
                 ),
+              ],
             ],
           ),
         ],
