@@ -219,4 +219,95 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Select'), findsOneWidget);
   });
+
+  testWidgets(
+      'Past date with planned outfit locks Mark worn and Change buttons',
+      (tester) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final yesterday = today.subtract(const Duration(days: 1));
+    final yesterdayKey = PlannedOutfitModel.formatDateKey(yesterday);
+
+    final top = ClothingItemModel(
+      id: 'top-1',
+      imagePath: '',
+      category: ClothingCategory.top,
+      subtype: 'Sweater',
+      colorTags: const ['Cream'],
+      styleTags: const ['Cozy'],
+      createdAt: yesterday,
+    );
+    final bottom = ClothingItemModel(
+      id: 'bottom-1',
+      imagePath: '',
+      category: ClothingCategory.bottom,
+      subtype: 'Jeans',
+      colorTags: const ['Denim'],
+      styleTags: const ['Casual'],
+      createdAt: yesterday,
+    );
+    final outfit = SavedOutfitModel(
+      id: 'outfit-1',
+      name: 'Yesterday Fit',
+      topId: top.id,
+      bottomId: bottom.id,
+      occasion: 'Everyday',
+      wornCount: 1,
+      lastWornAt: yesterday,
+      createdAt: yesterday,
+    );
+    final plan = PlannedOutfitModel(
+      id: 'plan-yesterday',
+      dateKey: yesterdayKey,
+      outfitId: outfit.id,
+      createdAt: yesterday,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          clothingItemsStreamProvider.overrideWith(
+            (ref) => Stream.value([top, bottom]),
+          ),
+          hydratedOutfitsProvider.overrideWithValue(
+            AsyncValue.data([
+              OutfitWithItems(outfit: outfit, top: top, bottom: bottom),
+            ]),
+          ),
+          plannedOutfitsStreamProvider.overrideWith(
+            (ref) => Stream.value([plan]),
+          ),
+        ],
+        child: MaterialApp(
+          theme: ClosetteTheme.light(),
+          home: const HomeScreen(),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    if (yesterday.month != today.month) {
+      await tester.tap(find.byIcon(Icons.chevron_left_rounded));
+      await tester.pumpAndSettle();
+    }
+
+    final logEntry = find.text('Yesterday Fit');
+    await tester.scrollUntilVisible(
+      logEntry,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+
+    // Tapping yesterday's log entry selects yesterday without opening PlanOutfitScreen
+    await tester.tap(logEntry);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PlanOutfitScreen), findsNothing);
+    expect(find.text('Mark worn'), findsNothing);
+    expect(find.text('Change'), findsNothing);
+    expect(find.text('Worn'), findsOneWidget);
+    expect(find.text('Locked'), findsOneWidget);
+  });
 }

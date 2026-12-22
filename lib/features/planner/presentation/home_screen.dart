@@ -44,6 +44,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return List.generate(7, (i) => sunday.add(Duration(days: i)));
   }
 
+  bool _isPastDateWithPlan(DateTime date, String? plannedOutfitId) {
+    if (plannedOutfitId == null) return false;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final target = DateTime(date.year, date.month, date.day);
+    return target.isBefore(today);
+  }
+
   Future<void> _pickOutfitForDate(
     DateTime date,
     List<OutfitWithItems> outfits,
@@ -193,7 +201,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   setState(() => _selectedDate = day);
                   if (alreadySelected) {
                     final plan = plansByDate[PlannedOutfitModel.formatDateKey(day)];
-                    _pickOutfitForDate(day, outfits, plan?.outfitId);
+                    if (!_isPastDateWithPlan(day, plan?.outfitId)) {
+                      _pickOutfitForDate(day, outfits, plan?.outfitId);
+                    }
                   }
                 },
               )
@@ -500,15 +510,52 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             const SizedBox(height: ClosetteSpacing.lg),
             Builder(
               builder: (context) {
+                final now = DateTime.now();
+                final today = DateTime(now.year, now.month, now.day);
+                final selectedDay = DateTime(date.year, date.month, date.day);
+                final isPastDate = selectedDay.isBefore(today);
+                final isFutureDate = selectedDay.isAfter(today);
+                final wornOnSelectedDate = OutfitRepository.isWornOnDate(
+                  planned.outfit.lastWornAt,
+                  selectedDay,
+                );
                 final alreadyWornToday = OutfitRepository.isWornOnDate(
                   planned.outfit.lastWornAt,
-                  DateTime.now(),
+                  today,
                 );
+
+                if (isPastDate) {
+                  return Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: null,
+                          icon: Icon(
+                            wornOnSelectedDate
+                                ? Icons.check_circle_rounded
+                                : Icons.history_rounded,
+                          ),
+                          label: Text(
+                            wornOnSelectedDate ? 'Worn' : 'Past look',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: ClosetteSpacing.sm),
+                      const Expanded(
+                        child: OutlinedButton(
+                          onPressed: null,
+                          child: Text('Locked'),
+                        ),
+                      ),
+                    ],
+                  );
+                }
+
                 return Row(
                   children: [
                     Expanded(
                       child: ElevatedButton.icon(
-                        onPressed: alreadyWornToday
+                        onPressed: (isFutureDate || alreadyWornToday)
                             ? null
                             : () async {
                                 final logged = await ref
@@ -526,12 +573,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 );
                               },
                         icon: Icon(
-                          alreadyWornToday
-                              ? Icons.check_circle_rounded
-                              : Icons.check_rounded,
+                          isFutureDate
+                              ? Icons.schedule_rounded
+                              : (alreadyWornToday
+                                  ? Icons.check_circle_rounded
+                                  : Icons.check_rounded),
                         ),
                         label: Text(
-                          alreadyWornToday ? 'Worn today' : 'Mark worn',
+                          isFutureDate
+                              ? 'Upcoming'
+                              : (alreadyWornToday ? 'Worn today' : 'Mark worn'),
                         ),
                       ),
                     ),
@@ -600,11 +651,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               onTap: parsedDate != null
                   ? () {
                       setState(() => _selectedDate = parsedDate);
-                      _pickOutfitForDate(
-                        parsedDate,
-                        allOutfits,
-                        entry.outfit.id,
-                      );
+                      if (!_isPastDateWithPlan(parsedDate, entry.outfit.id)) {
+                        _pickOutfitForDate(
+                          parsedDate,
+                          allOutfits,
+                          entry.outfit.id,
+                        );
+                      }
                     }
                   : null,
               child: Row(
