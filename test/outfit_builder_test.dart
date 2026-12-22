@@ -129,7 +129,8 @@ void main() {
     expect(spyRepo.saved.first.name, 'Cardigan & Pleated Skirt');
   });
 
-  testWidgets('OutfitBuilderScreen switches to Model try-on view and swaps preset',
+  testWidgets(
+      'OutfitBuilderScreen switches to Mannequin try-on view and swaps size',
       (tester) async {
     final now = DateTime(2026, 12, 20);
     final items = [
@@ -169,12 +170,12 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    // Switch to Model view
-    await tester.tap(find.text('Model'));
+    // Switch to Mannequin view
+    await tester.tap(find.text('Mannequin'));
     await tester.pumpAndSettle();
 
     expect(find.text('Drag or pinch clothes to adjust fit'), findsOneWidget);
-    expect(find.text('Mei'), findsOneWidget);
+    expect(find.text('Regular'), findsOneWidget);
     expect(find.text('Top Front'), findsOneWidget);
 
     // Toggle layer order to bring Bottom in front
@@ -182,13 +183,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Bottom Front'), findsOneWidget);
 
-    // Open model picker and choose Sora
-    await tester.tap(find.text('Mei'));
+    // Open mannequin size picker and choose Chubby
+    await tester.tap(find.text('Regular'));
     await tester.pumpAndSettle();
-    expect(find.text('Choose Model'), findsOneWidget);
+    expect(find.text('Mannequin Size'), findsOneWidget);
+    expect(find.text('Slim'), findsOneWidget);
+    expect(find.text('Curvy'), findsOneWidget);
 
-    await tester.tap(find.text('Sora'));
+    await tester.tap(find.text('Chubby'));
     await tester.pumpAndSettle();
-    expect(find.text('Sora'), findsOneWidget);
+    expect(find.text('Chubby'), findsOneWidget);
   });
 }

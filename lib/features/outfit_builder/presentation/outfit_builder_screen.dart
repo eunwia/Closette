@@ -606,7 +606,7 @@ class _ViewModeToggle extends StatelessWidget {
           ),
           _buildSegment(
             context: context,
-            label: 'Model',
+            label: 'Mannequin',
             icon: Icons.accessibility_new_rounded,
             selected: showModelView,
             onTap: () => onChanged(true),

@@ -1,37 +1,61 @@
 import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/constants.dart';
 import '../../../../core/theme.dart';
-import '../../../../core/utils/image_helper.dart' hide Rect;
 import '../../../../data/models/clothing_item_model.dart';
 
-/// Built-in offline mannequin / avatar presets for the 2D Try-On canvas.
-enum ModelPreset {
-  studio('Studio', Color(0xFFE9EBEF), Color(0xFFD5D8DF), Color(0xFF9AA0AB)),
-  ivory('Mei', Color(0xFFF6DDD0), Color(0xFFEBC3B2), Color(0xFF3A2D2B)),
-  warmTan('Sora', Color(0xFFE0B48D), Color(0xFFC9976E), Color(0xFF2E221E)),
-  espresso('Zara', Color(0xFF9B6B4F), Color(0xFF7D5037), Color(0xFF1F1715));
-
-  const ModelPreset(
-    this.label,
-    this.skinColor,
-    this.shadeColor,
-    this.hairColor,
+/// Body size / proportion presets for the 2D Mannequin canvas.
+enum MannequinSize {
+  slim(
+    'Slim',
+    widthFactor: 0.84,
+    waistFactor: 0.78,
+    hipFactor: 0.86,
+    limbFactor: 0.84,
+  ),
+  regular(
+    'Regular',
+    widthFactor: 1.00,
+    waistFactor: 1.00,
+    hipFactor: 1.00,
+    limbFactor: 1.00,
+  ),
+  curvy(
+    'Curvy',
+    widthFactor: 1.14,
+    waistFactor: 1.06,
+    hipFactor: 1.24,
+    limbFactor: 1.12,
+  ),
+  chubby(
+    'Chubby',
+    widthFactor: 1.28,
+    waistFactor: 1.34,
+    hipFactor: 1.36,
+    limbFactor: 1.26,
   );
 
+  const MannequinSize(
+    this.label, {
+    required this.widthFactor,
+    required this.waistFactor,
+    required this.hipFactor,
+    required this.limbFactor,
+  });
+
   final String label;
-  final Color skinColor;
-  final Color shadeColor;
-  final Color hairColor;
+  final double widthFactor;
+  final double waistFactor;
+  final double hipFactor;
+  final double limbFactor;
 }
 
-/// Interactive 100% offline 2D mannequin / paper-doll try-on canvas.
+/// Interactive 100% offline 2D mannequin try-on canvas.
 ///
-/// Layers the selected [bottomItem] and [topItem] over either a stylized
-/// [ModelPreset] silhouette or a user-selected local full-body photo.
+/// Layers the selected [bottomItem] and [topItem] over a proportional
+/// studio mannequin whose [MannequinSize] can be customized.
 /// Supports dragging and pinching each garment layer to fine-tune the fit.
 class ModelTryOnCanvas extends StatefulWidget {
   const ModelTryOnCanvas({
@@ -68,8 +92,7 @@ class ModelTryOnCanvas extends StatefulWidget {
 }
 
 class _ModelTryOnCanvasState extends State<ModelTryOnCanvas> {
-  ModelPreset _preset = ModelPreset.ivory;
-  String? _customPhotoPath;
+  MannequinSize _size = MannequinSize.regular;
 
   // Canvas zoom & garment layer order
   double _canvasZoom = 1.0;
@@ -105,31 +128,7 @@ class _ModelTryOnCanvasState extends State<ModelTryOnCanvas> {
     setState(() => _bottomOnTop = !_bottomOnTop);
   }
 
-  Future<void> _pickCustomModelPhoto() async {
-    try {
-      final picker = ImagePicker();
-      final picked = await picker.pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 1440,
-      );
-      if (picked == null) return;
-      final savedPath = await ImageHelper.processAndSaveImage(
-        sourcePath: picked.path,
-        removeBackground: false,
-      );
-      if (!mounted) return;
-      setState(() {
-        _customPhotoPath = savedPath;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not load model photo: $e')),
-      );
-    }
-  }
-
-  void _openModelPicker() {
+  void _openSizePicker() {
     showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
@@ -143,13 +142,13 @@ class _ModelTryOnCanvasState extends State<ModelTryOnCanvas> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Choose Model',
+                  'Mannequin Size',
                   style: ctx.textTheme.headlineSmall,
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: ClosetteSpacing.xs),
                 Text(
-                  '100% offline • Tap a preset or use your own photo',
+                  'Choose the body proportions for your studio mannequin',
                   style: ctx.textTheme.bodySmall?.copyWith(
                     color: colors.softBrownMuted,
                   ),
@@ -160,45 +159,20 @@ class _ModelTryOnCanvasState extends State<ModelTryOnCanvas> {
                   spacing: ClosetteSpacing.sm,
                   runSpacing: ClosetteSpacing.sm,
                   alignment: WrapAlignment.center,
-                  children: ModelPreset.values.map((preset) {
-                    final selected =
-                        _customPhotoPath == null && _preset == preset;
+                  children: MannequinSize.values.map((size) {
+                    final selected = _size == size;
                     return ChoiceChip(
-                      avatar: CircleAvatar(
-                        backgroundColor: preset.skinColor,
-                        radius: 10,
-                      ),
-                      label: Text(preset.label),
+                      label: Text(size.label),
                       selected: selected,
                       onSelected: (_) {
-                        setState(() {
-                          _preset = preset;
-                          _customPhotoPath = null;
-                        });
+                        HapticFeedback.selectionClick();
+                        setState(() => _size = size);
                         Navigator.of(ctx).pop();
                       },
                     );
                   }).toList(),
                 ),
-                const SizedBox(height: ClosetteSpacing.lg),
-                OutlinedButton.icon(
-                  onPressed: () {
-                    Navigator.of(ctx).pop();
-                    _pickCustomModelPhoto();
-                  },
-                  icon: const Icon(Icons.photo_library_rounded),
-                  label: const Text('Use My Own Photo'),
-                ),
-                if (_customPhotoPath != null) ...[
-                  const SizedBox(height: ClosetteSpacing.sm),
-                  TextButton(
-                    onPressed: () {
-                      setState(() => _customPhotoPath = null);
-                      Navigator.of(ctx).pop();
-                    },
-                    child: const Text('Switch Back to Mannequin'),
-                  ),
-                ],
+                const SizedBox(height: ClosetteSpacing.sm),
               ],
             ),
           ),
@@ -272,40 +246,21 @@ class _ModelTryOnCanvasState extends State<ModelTryOnCanvas> {
                             ),
                           ),
 
-                          // Base model (custom photo or stylized mannequin)
-                          if (_customPhotoPath != null &&
-                              File(_customPhotoPath!).existsSync())
-                            Positioned.fill(
-                              child: Padding(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: width * 0.14,
-                                  vertical: height * 0.05,
-                                ),
-                                child: ClipRRect(
-                                  borderRadius:
-                                      BorderRadius.circular(ClosetteRadii.lg),
-                                  child: Image.file(
-                                    File(_customPhotoPath!),
-                                    fit: BoxFit.contain,
-                                  ),
-                                ),
+                          // Studio mannequin silhouette
+                          Positioned.fill(
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(
+                                vertical: height * 0.06,
                               ),
-                            )
-                          else
-                            Positioned.fill(
-                              child: Padding(
-                                padding: EdgeInsets.symmetric(
-                                  vertical: height * 0.06,
-                                ),
-                                child: CustomPaint(
-                                  painter: _MannequinPainter(
-                                    preset: _preset,
-                                    lineColor: colors.inkBlack
-                                        .withValues(alpha: 0.16),
-                                  ),
+                              child: CustomPaint(
+                                painter: _MannequinPainter(
+                                  mannequinSize: _size,
+                                  lineColor: colors.inkBlack
+                                      .withValues(alpha: 0.16),
                                 ),
                               ),
                             ),
+                          ),
 
                           // Garment layers ordered by _bottomOnTop
                           if (_bottomOnTop) ...[
@@ -314,7 +269,9 @@ class _ModelTryOnCanvasState extends State<ModelTryOnCanvas> {
                                 item: widget.topItem!,
                                 category: ClothingCategory.top,
                                 baseTop: height * 0.22,
-                                baseWidth: width * 0.42,
+                                baseWidth: width *
+                                    0.42 *
+                                    _size.widthFactor.clamp(0.92, 1.18),
                                 baseHeight: height * 0.28,
                                 offset: _topOffset,
                                 scale: _topScale,
@@ -324,7 +281,9 @@ class _ModelTryOnCanvasState extends State<ModelTryOnCanvas> {
                                 item: widget.bottomItem!,
                                 category: ClothingCategory.bottom,
                                 baseTop: height * 0.43,
-                                baseWidth: width * 0.40,
+                                baseWidth: width *
+                                    0.40 *
+                                    _size.hipFactor.clamp(0.92, 1.18),
                                 baseHeight: height * 0.36,
                                 offset: _bottomOffset,
                                 scale: _bottomScale,
@@ -335,7 +294,9 @@ class _ModelTryOnCanvasState extends State<ModelTryOnCanvas> {
                                 item: widget.bottomItem!,
                                 category: ClothingCategory.bottom,
                                 baseTop: height * 0.43,
-                                baseWidth: width * 0.40,
+                                baseWidth: width *
+                                    0.40 *
+                                    _size.hipFactor.clamp(0.92, 1.18),
                                 baseHeight: height * 0.36,
                                 offset: _bottomOffset,
                                 scale: _bottomScale,
@@ -345,7 +306,9 @@ class _ModelTryOnCanvasState extends State<ModelTryOnCanvas> {
                                 item: widget.topItem!,
                                 category: ClothingCategory.top,
                                 baseTop: height * 0.22,
-                                baseWidth: width * 0.42,
+                                baseWidth: width *
+                                    0.42 *
+                                    _size.widthFactor.clamp(0.92, 1.18),
                                 baseHeight: height * 0.28,
                                 offset: _topOffset,
                                 scale: _topScale,
@@ -357,20 +320,16 @@ class _ModelTryOnCanvasState extends State<ModelTryOnCanvas> {
                   ),
                 ),
 
-                // Top-left: Model avatar selector + Layer order toggle
+                // Top-left: Mannequin size selector + Layer order toggle
                 Positioned(
                   top: ClosetteSpacing.md,
                   left: ClosetteSpacing.md,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      _ModelChip(
-                        label: _customPhotoPath != null
-                            ? 'My Photo'
-                            : _preset.label,
-                        swatchColor: _preset.skinColor,
-                        isCustomPhoto: _customPhotoPath != null,
-                        onTap: _openModelPicker,
+                      _MannequinSizeChip(
+                        label: _size.label,
+                        onTap: _openSizePicker,
                       ),
                       const SizedBox(width: ClosetteSpacing.xs),
                       _LayerOrderChip(
@@ -597,17 +556,13 @@ class _ModelTryOnCanvasState extends State<ModelTryOnCanvas> {
   }
 }
 
-class _ModelChip extends StatelessWidget {
-  const _ModelChip({
+class _MannequinSizeChip extends StatelessWidget {
+  const _MannequinSizeChip({
     required this.label,
-    required this.swatchColor,
-    required this.isCustomPhoto,
     required this.onTap,
   });
 
   final String label;
-  final Color swatchColor;
-  final bool isCustomPhoto;
   final VoidCallback onTap;
 
   @override
@@ -629,12 +584,10 @@ class _ModelChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CircleAvatar(
-                radius: 10,
-                backgroundColor: swatchColor,
-                child: isCustomPhoto
-                    ? Icon(Icons.person_rounded, size: 12, color: colors.inkBlack)
-                    : null,
+              Icon(
+                Icons.accessibility_new_rounded,
+                size: 16,
+                color: colors.cobaltBlue,
               ),
               const SizedBox(width: ClosetteSpacing.xs),
               Text(
@@ -840,15 +793,19 @@ class _GarmentCalloutPill extends StatelessWidget {
   }
 }
 
-/// Draws a clean, proportional fashion-studio mannequin silhouette.
+/// Draws a clean, proportional fashion-studio mannequin silhouette scaled by
+/// [mannequinSize].
 class _MannequinPainter extends CustomPainter {
   const _MannequinPainter({
-    required this.preset,
+    required this.mannequinSize,
     required this.lineColor,
   });
 
-  final ModelPreset preset;
+  final MannequinSize mannequinSize;
   final Color lineColor;
+
+  static const Color _mannequinColor = Color(0xFFE9EBEF);
+  static const Color _mannequinShade = Color(0xFFD5D8DF);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -856,82 +813,52 @@ class _MannequinPainter extends CustomPainter {
     final h = size.height;
     final unit = math.min(size.width * 0.45, h * 0.14);
 
-    final bodyPaint = Paint()..color = preset.skinColor;
-    final shadePaint = Paint()..color = preset.shadeColor;
+    final wf = mannequinSize.widthFactor;
+    final waistF = mannequinSize.waistFactor;
+    final hipF = mannequinSize.hipFactor;
+    final limbF = mannequinSize.limbFactor;
+
+    final bodyPaint = Paint()..color = _mannequinColor;
+    final shadePaint = Paint()..color = _mannequinShade;
     final strokePaint = Paint()
       ..color = lineColor
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.4;
 
-    // Hair back (if not studio mannequin)
-    if (preset != ModelPreset.studio) {
-      final hairPaint = Paint()..color = preset.hairColor;
-      canvas.drawCircle(Offset(cx, h * 0.105), unit * 0.54, hairPaint);
-      // Twin buns / cute silhouette
-      canvas.drawCircle(
-        Offset(cx - unit * 0.48, h * 0.085),
-        unit * 0.22,
-        hairPaint,
-      );
-      canvas.drawCircle(
-        Offset(cx + unit * 0.48, h * 0.085),
-        unit * 0.22,
-        hairPaint,
-      );
-    }
-
-    // Head
+    // Studio mannequin head (clean sculptural oval, no hair/face)
     final headCenter = Offset(cx, h * 0.11);
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: headCenter,
-        width: unit * 0.86,
-        height: unit * 1.04,
-      ),
-      bodyPaint,
+    final headRect = Rect.fromCenter(
+      center: headCenter,
+      width: unit * 0.78 * (0.94 + (wf - 1.0) * 0.25),
+      height: unit * 0.98,
     );
-
-    // Subtle facial features for character presets
-    if (preset != ModelPreset.studio) {
-      final featurePaint = Paint()
-        ..color = preset.hairColor.withValues(alpha: 0.75);
-      canvas.drawCircle(
-        Offset(cx - unit * 0.16, h * 0.112),
-        unit * 0.045,
-        featurePaint,
-      );
-      canvas.drawCircle(
-        Offset(cx + unit * 0.16, h * 0.112),
-        unit * 0.045,
-        featurePaint,
-      );
-    }
+    canvas.drawOval(headRect, bodyPaint);
+    canvas.drawOval(headRect, strokePaint);
 
     // Neck
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(
-          center: Offset(cx, h * 0.185),
-          width: unit * 0.34,
-          height: h * 0.06,
-        ),
-        Radius.circular(unit * 0.15),
+    final neckRect = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: Offset(cx, h * 0.185),
+        width: unit * 0.32 * (0.92 + (wf - 1.0) * 0.35),
+        height: h * 0.06,
       ),
-      shadePaint,
+      Radius.circular(unit * 0.15),
     );
+    canvas.drawRRect(neckRect, shadePaint);
 
-    // Arms (slightly angled outward for natural garment layering)
+    // Arms (positioned outside shoulder width, scaled by limbFactor)
+    final shoulderX = unit * 0.86 * wf;
     for (final side in [-1.0, 1.0]) {
       canvas.save();
-      canvas.translate(cx + side * unit * 0.92, h * 0.23);
+      canvas.translate(cx + side * (shoulderX + unit * 0.08 * limbF), h * 0.23);
       canvas.rotate(side * -0.14);
       final armRect = RRect.fromRectAndRadius(
         Rect.fromCenter(
           center: Offset(0, h * 0.14),
-          width: unit * 0.32,
+          width: unit * 0.30 * limbF,
           height: h * 0.30,
         ),
-        Radius.circular(unit * 0.16),
+        Radius.circular(unit * 0.16 * limbF),
       );
       canvas.drawRRect(armRect, bodyPaint);
       canvas.drawRRect(armRect, strokePaint);
@@ -939,58 +866,79 @@ class _MannequinPainter extends CustomPainter {
     }
 
     // Torso & Hips
+    final waistX = unit * 0.58 * waistF;
+    final hipX = unit * 0.74 * hipF;
     final torsoPath = Path()
-      ..moveTo(cx - unit * 0.86, h * 0.22)
-      ..quadraticBezierTo(cx, h * 0.20, cx + unit * 0.86, h * 0.22)
+      ..moveTo(cx - shoulderX, h * 0.22)
+      ..quadraticBezierTo(cx, h * 0.20, cx + shoulderX, h * 0.22)
       ..quadraticBezierTo(
-        cx + unit * 0.72,
+        cx + unit * 0.72 * ((wf + waistF) * 0.5),
         h * 0.36,
-        cx + unit * 0.58,
+        cx + waistX,
         h * 0.42,
       )
       ..quadraticBezierTo(
-        cx + unit * 0.82,
+        cx + unit * 0.82 * hipF,
         h * 0.49,
-        cx + unit * 0.74,
+        cx + hipX,
         h * 0.56,
       )
-      ..lineTo(cx - unit * 0.74, h * 0.56)
+      ..lineTo(cx - hipX, h * 0.56)
       ..quadraticBezierTo(
-        cx - unit * 0.82,
+        cx - unit * 0.82 * hipF,
         h * 0.49,
-        cx - unit * 0.58,
+        cx - waistX,
         h * 0.42,
       )
       ..quadraticBezierTo(
-        cx - unit * 0.72,
+        cx - unit * 0.72 * ((wf + waistF) * 0.5),
         h * 0.36,
-        cx - unit * 0.86,
+        cx - shoulderX,
         h * 0.22,
       )
       ..close();
     canvas.drawPath(torsoPath, bodyPaint);
     canvas.drawPath(torsoPath, strokePaint);
 
+    // Subtle mannequin center seam & waist seam
+    final seamPaint = Paint()
+      ..color = lineColor.withValues(alpha: 0.35)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+    canvas.drawLine(
+      Offset(cx, h * 0.215),
+      Offset(cx, h * 0.555),
+      seamPaint,
+    );
+    canvas.drawLine(
+      Offset(cx - waistX * 0.92, h * 0.42),
+      Offset(cx + waistX * 0.92, h * 0.42),
+      seamPaint,
+    );
+
     // Legs
+    final legWidth = unit * 0.44 * limbF;
+    final legGap = unit * 0.12 * (0.9 + (hipF - 1.0) * 0.25);
     for (final side in [-1.0, 1.0]) {
+      final legLeft = side < 0 ? cx - legGap - legWidth : cx + legGap;
       final legRect = RRect.fromRectAndRadius(
         Rect.fromLTWH(
-          cx + (side < 0 ? -unit * 0.58 : unit * 0.12),
+          legLeft,
           h * 0.54,
-          unit * 0.46,
+          legWidth,
           h * 0.38,
         ),
-        Radius.circular(unit * 0.22),
+        Radius.circular(unit * 0.22 * limbF),
       );
       canvas.drawRRect(legRect, bodyPaint);
       canvas.drawRRect(legRect, strokePaint);
 
-      // Simple shoes/feet
+      // Mannequin base feet
       final shoeRect = RRect.fromRectAndRadius(
         Rect.fromLTWH(
-          cx + (side < 0 ? -unit * 0.62 : unit * 0.10),
+          legLeft - unit * 0.03,
           h * 0.89,
-          unit * 0.52,
+          legWidth + unit * 0.06,
           h * 0.055,
         ),
         Radius.circular(unit * 0.18),
@@ -1001,5 +949,6 @@ class _MannequinPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _MannequinPainter oldDelegate) =>
-      oldDelegate.preset != preset || oldDelegate.lineColor != lineColor;
+      oldDelegate.mannequinSize != mannequinSize ||
+      oldDelegate.lineColor != lineColor;
 }

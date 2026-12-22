@@ -311,6 +311,7 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen>
                 Padding(
                   padding: const EdgeInsets.only(right: ClosetteSpacing.sm),
                   child: FilterChip(
+                    showCheckmark: false,
                     avatar: Icon(
                       Icons.favorite_rounded,
                       size: 16,

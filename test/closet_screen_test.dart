@@ -125,6 +125,7 @@ void main() {
         subtype: 'Cardigan',
         colorTags: const ['Cream'],
         styleTags: const ['Casual'],
+        isFavorite: true,
         createdAt: now,
       ),
     ];
@@ -158,5 +159,13 @@ void main() {
     expect(chipTheme.checkmarkColor, ClosetteColors.light.inkBlack);
     expect(defaultStyle.color, ClosetteColors.light.inkBlack);
     expect(defaultStyle.color, isNot(chipTheme.selectedColor));
+
+    // Selecting Favorites should not show a checkmark icon
+    await tester.tap(find.widgetWithText(FilterChip, 'Favorites'));
+    await tester.pumpAndSettle();
+    final favChip = tester.widget<FilterChip>(
+      find.widgetWithText(FilterChip, 'Favorites'),
+    );
+    expect(favChip.showCheckmark, isFalse);
   });
 }
