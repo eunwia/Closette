@@ -647,7 +647,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             padding: const EdgeInsets.only(bottom: ClosetteSpacing.sm),
             child: ClosetteCard(
               backgroundColor: colors.creamBackground,
-              padding: const EdgeInsets.all(ClosetteSpacing.sm),
+              padding: const EdgeInsets.symmetric(
+                horizontal: ClosetteSpacing.md,
+                vertical: ClosetteSpacing.sm + 2,
+              ),
               onTap: parsedDate != null
                   ? () {
                       setState(() => _selectedDate = parsedDate);
@@ -703,24 +706,38 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ],
                     ),
                   ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        '${entry.outfit.wornCount}',
-                        style: context.textTheme.titleMedium?.copyWith(
-                          color: colors.cobaltBlue,
-                          fontWeight: FontWeight.w800,
+                  const SizedBox(width: ClosetteSpacing.sm),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: ClosetteSpacing.md,
+                      vertical: ClosetteSpacing.xs + 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.cardCream,
+                      borderRadius: BorderRadius.circular(ClosetteRadii.md),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Text(
+                          '${entry.outfit.wornCount}',
+                          style: context.textTheme.titleMedium?.copyWith(
+                            color: colors.cobaltBlue,
+                            fontWeight: FontWeight.w800,
+                            height: 1.1,
+                          ),
                         ),
-                      ),
-                      Text(
-                        'worn',
-                        style: context.textTheme.bodySmall?.copyWith(
-                          color: colors.softBrownMuted,
-                          fontSize: 11,
+                        Text(
+                          'worn',
+                          style: context.textTheme.bodySmall?.copyWith(
+                            color: colors.softBrownMuted,
+                            fontSize: 11,
+                            height: 1.1,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),
