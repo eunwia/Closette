@@ -113,4 +113,50 @@ void main() {
     expect(spyRepo.bulkDeletedBatches.length, 1);
     expect(spyRepo.bulkDeletedBatches.first, containsAll(['item-1', 'item-2']));
   });
+
+  testWidgets('Selected FilterChip has high-contrast text and background',
+      (tester) async {
+    final now = DateTime(2026, 12, 21);
+    final items = [
+      ClothingItemModel(
+        id: 'item-1',
+        imagePath: '',
+        category: ClothingCategory.top,
+        subtype: 'Cardigan',
+        colorTags: const ['Cream'],
+        styleTags: const ['Casual'],
+        createdAt: now,
+      ),
+    ];
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          clothingItemsStreamProvider.overrideWith((ref) => Stream.value(items)),
+        ],
+        child: MaterialApp(
+          theme: ClosetteTheme.light(),
+          home: const ClosetScreen(),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(FilterChip, 'Casual'));
+    await tester.pumpAndSettle();
+
+    final casualChipLabel = find.descendant(
+      of: find.widgetWithText(FilterChip, 'Casual'),
+      matching: find.text('Casual'),
+    );
+    final defaultStyle = DefaultTextStyle.of(
+      tester.element(casualChipLabel),
+    ).style;
+    final chipTheme = ClosetteTheme.light().chipTheme;
+    expect(chipTheme.selectedColor, ClosetteColors.light.powderBlue);
+    expect(chipTheme.checkmarkColor, ClosetteColors.light.inkBlack);
+    expect(defaultStyle.color, ClosetteColors.light.inkBlack);
+    expect(defaultStyle.color, isNot(chipTheme.selectedColor));
+  });
 }

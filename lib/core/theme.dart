@@ -343,10 +343,14 @@ abstract final class ClosetteTheme {
       ),
       chipTheme: ChipThemeData(
         backgroundColor: palette.cardCream,
-        selectedColor: palette.inkBlack,
-        labelStyle: textTheme.bodyMedium!,
+        selectedColor: palette.powderBlue,
+        checkmarkColor: palette.inkBlack,
+        labelStyle: textTheme.bodyMedium!.copyWith(
+          color: palette.inkBlack,
+          fontWeight: FontWeight.w600,
+        ),
         secondaryLabelStyle: textTheme.bodyMedium!.copyWith(
-          color: palette.creamBackground,
+          color: palette.inkBlack,
           fontWeight: FontWeight.w700,
         ),
         side: BorderSide.none,
