@@ -14,6 +14,7 @@ import '../../../data/repositories/outfit_repository.dart';
 import '../../../shared/widgets/closette_card.dart';
 import '../../../shared/widgets/closette_image.dart';
 import '../../../shared/widgets/mascot_illustration.dart';
+import 'plan_outfit_screen.dart';
 import 'widgets/monthly_sticker_calendar.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -57,110 +58,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       return;
     }
 
-    await showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(ClosetteSpacing.lg),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Plan for ${DateFormat.MMMEd().format(date)}',
-                style: ctx.textTheme.headlineSmall,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: ClosetteSpacing.md),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 340),
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  itemCount: outfits.length,
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(height: ClosetteSpacing.sm),
-                  itemBuilder: (ctx, index) {
-                    final entry = outfits[index];
-                    final isCurrent = entry.outfit.id == currentOutfitId;
-                    return ClosetteCard(
-                      padding: const EdgeInsets.all(ClosetteSpacing.sm),
-                      backgroundColor: isCurrent
-                          ? ctx.closetteColors.powderBlue.withValues(alpha: 0.35)
-                          : ctx.closetteColors.cardCream,
-                      onTap: () async {
-                        await ref
-                            .read(plannerRepositoryProvider)
-                            .assignOutfitToDate(
-                              date: date,
-                              outfitId: entry.outfit.id,
-                            );
-                        if (ctx.mounted) Navigator.of(ctx).pop();
-                      },
-                      child: Row(
-                        children: [
-                          SizedBox(
-                            width: 44,
-                            height: 56,
-                            child: Column(
-                              children: [
-                                Expanded(
-                                  child: ClosetteImage(
-                                    imagePath: entry.top?.imagePath,
-                                    borderRadius: 6,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Expanded(
-                                  child: ClosetteImage(
-                                    imagePath: entry.bottom?.imagePath,
-                                    borderRadius: 6,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: ClosetteSpacing.md),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  entry.outfit.name,
-                                  style: ctx.textTheme.titleSmall,
-                                ),
-                                Text(
-                                  entry.outfit.occasion,
-                                  style: ctx.textTheme.bodySmall,
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (isCurrent)
-                            Icon(
-                              Icons.check_circle_rounded,
-                              color: ctx.closetteColors.cobaltBlue,
-                            ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ),
-              if (currentOutfitId != null) ...[
-                const SizedBox(height: ClosetteSpacing.md),
-                TextButton.icon(
-                  onPressed: () async {
-                    await ref.read(plannerRepositoryProvider).clearDate(date);
-                    if (ctx.mounted) Navigator.of(ctx).pop();
-                  },
-                  icon: const Icon(Icons.clear_rounded),
-                  label: const Text('Clear planned outfit'),
-                ),
-              ],
-            ],
-          ),
+    await Navigator.of(context, rootNavigator: true).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => PlanOutfitScreen(
+          date: date,
+          currentOutfitId: currentOutfitId,
         ),
       ),
     );
